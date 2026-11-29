@@ -44,8 +44,8 @@ export const MANUAL_CHAPTER_LABELS: Record<ManualArticle['chapter'], string> = {
 
 export const DEFAULT_SDK_CONFIG: LtpsSdkConfig = {
   hubUrl: 'https://ltps-account-hub.mihsia.workers.dev',
-  portalAppId: 'ltps-portal',
-  firebaseProjectId: 'ltps-portal-prod',
+  portalAppId: 'portal',
+  firebaseProjectId: 'ltps-portal',
   registryEndpoint: '/api/portal/apps',
   ssoRedirectMode: 'new-tab',
 };
@@ -67,14 +67,14 @@ export const DEFAULT_APPS: PortalApp[] = [
     updatedAt: '2026-11-29',
   },
   {
-    appId: 'campus-patrol',
-    name: '校園巡檢系統',
+    appId: 'patrol',
+    name: '利澤國小教學巡堂系統',
     description:
-      '校園安全巡邏打卡、設備異常通報、修繕進度追蹤與每日巡檢紀錄彙整。',
-    url: 'https://campus-patrol.mihsia.workers.dev/',
+      '課表管理、日常巡堂紀錄、缺曠與校園事件通報。',
+    url: 'https://campus-patrol.mihsia.workers.dev',
     category: '校園安全',
     platform: 'Cloudflare Workers',
-    firebaseProjectId: 'ltps-campus-patrol',
+    firebaseProjectId: 'ltps-campus-patrol-73d3d',
     status: 'active',
     allowedRoles: ['admin', 'staff', 'security'],
     icon: 'clipboard',
@@ -82,18 +82,33 @@ export const DEFAULT_APPS: PortalApp[] = [
     updatedAt: '2026-11-29',
   },
   {
-    appId: 'ltps-finance-budget',
-    name: '財務預算系統',
+    appId: 'finance',
+    name: '利澤國小基金預算管理系統',
     description:
-      '年度經費編列、請購核銷作業、預算執行率控管與各處室收支報表查詢。',
+      '年度校務基本資料、歲入歲出、預算書表與議會報表填報系統。',
     url: 'https://ltps-finance-budget.web.app',
     category: '財務總務',
     platform: 'Firebase Hosting',
     firebaseProjectId: 'ltps-finance-budget',
     status: 'active',
-    allowedRoles: ['admin', 'finance', 'staff'],
+    allowedRoles: ['admin', 'finance'],
     icon: 'wallet',
     order: 3,
+    updatedAt: '2026-11-29',
+  },
+  {
+    appId: 'board',
+    name: '校長儀表板',
+    description:
+      '校務即時彙整統計儀表板（/board）。',
+    url: 'https://ltps-finance-budget.web.app/board',
+    category: '校務決策',
+    platform: 'Firebase Hosting',
+    firebaseProjectId: 'ltps-finance-budget',
+    status: 'active',
+    allowedRoles: ['admin', 'finance'],
+    icon: 'bar-chart',
+    order: 4,
     updatedAt: '2026-11-29',
   },
 ];

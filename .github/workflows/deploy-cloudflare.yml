@@ -1,18 +1,22 @@
-name: Deploy LTPS Portal to Cloudflare Workers
+name: CI Build & Type Check
 
+# 正式部署由 Cloudflare Dashboard Git Builds 統一處理（並注入 Cloudflare Build 變數），
+# 本 workflow 僅執行型別檢查與建置驗證，避免重複部署覆蓋 Cloudflare 環境變數。
 on:
   push:
+    branches:
+      - main
+  pull_request:
     branches:
       - main
   workflow_dispatch:
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    name: Build & Deploy
+    name: Type Check & Build
     permissions:
       contents: read
-      deployments: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,19 +25,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Type check
         run: npm run lint
 
       - name: Build production bundle
         run: npm run build
-
-      - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

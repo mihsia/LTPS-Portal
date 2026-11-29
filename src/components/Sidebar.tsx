@@ -28,6 +28,8 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onPwaInstalled: () => void;
+  isSsoLive?: boolean;
+  portalCloudSynced?: boolean;
 }
 
 const WORKSPACE_ITEMS: {
@@ -65,6 +67,8 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   onPwaInstalled,
+  isSsoLive = false,
+  portalCloudSynced = false,
 }: SidebarProps) {
   const activeAccounts = accounts.filter((a) => a.status === 'active');
 
@@ -177,26 +181,40 @@ export function Sidebar({
             </button>
           </div>
 
-          <div>
-            <label htmlFor="quick-account-switch" className="block text-[11px] text-slate-400 mb-1">
-              管理員權限預覽（切換檢視）
-            </label>
-            <select
-              id="quick-account-switch"
-              value={currentUser.uid}
-              onChange={(e) => {
-                onSwitchAccount(e.target.value);
-                onCloseMobile();
-              }}
-              className="w-full h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:border-blue-700 focus:bg-white transition-colors"
-            >
-              {activeAccounts.map((acc) => (
-                <option key={acc.uid} value={acc.uid}>
-                  {acc.name}（{ROLE_LABELS[acc.role]}）
-                </option>
-              ))}
-            </select>
-          </div>
+          {isSsoLive ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Account Hub SSO
+              </span>
+              {portalCloudSynced && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium">
+                  ltps-portal 雲端同步
+                </span>
+              )}
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="quick-account-switch" className="block text-[11px] text-slate-400 mb-1">
+                管理員權限預覽（切換檢視）
+              </label>
+              <select
+                id="quick-account-switch"
+                value={currentUser.uid}
+                onChange={(e) => {
+                  onSwitchAccount(e.target.value);
+                  onCloseMobile();
+                }}
+                className="w-full h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:border-blue-700 focus:bg-white transition-colors"
+              >
+                {activeAccounts.map((acc) => (
+                  <option key={acc.uid} value={acc.uid}>
+                    {acc.name}（{ROLE_LABELS[acc.role]}）
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
     </div>

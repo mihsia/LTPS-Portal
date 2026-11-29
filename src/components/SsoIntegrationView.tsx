@@ -1,5 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, RefreshCw, RotateCcw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Cloud,
+  Copy,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
+import { FIREBASE_ENV_STATUS } from '../lib/firebase';
 import {
   fetchRemoteRegistry,
   generateAppSwitcherSnippet,
@@ -16,6 +26,11 @@ interface SsoIntegrationViewProps {
   onSyncRemoteApps: (apps: PortalApp[]) => void;
   onResetDefaults: () => void;
   onNotify: (message: string) => void;
+  onRefreshHubSync?: () => Promise<{ ok: boolean; message: string }>;
+  portalCloudStatus?: {
+    connected: boolean;
+    message: string;
+  };
 }
 
 type CodeTab = 'sdk' | 'schema' | 'switcher';
@@ -27,6 +42,8 @@ export function SsoIntegrationView({
   onSyncRemoteApps,
   onResetDefaults,
   onNotify,
+  onRefreshHubSync,
+  portalCloudStatus,
 }: SsoIntegrationViewProps) {
   const [draft, setDraft] = useState<LtpsSdkConfig>(sdkConfig);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -61,6 +78,13 @@ export function SsoIntegrationView({
   const handleTestSync = async () => {
     setSyncing(true);
     setSyncFeedback(null);
+    if (FIREBASE_ENV_STATUS.hubConfigured && onRefreshHubSync) {
+      const result = await onRefreshHubSync();
+      setSyncing(false);
+      setSyncFeedback(result);
+      onNotify(result.message);
+      return;
+    }
     const result = await fetchRemoteRegistry(draft);
     setSyncing(false);
     setSyncFeedback({ ok: result.ok, message: result.message });
@@ -93,10 +117,10 @@ export function SsoIntegrationView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            SSO 與 @ltps/account-sdk 串接設定
+            SSO 與雙專案 Firebase 串接設定
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            設定本獨立入口（Portal）對應的系統代碼、目標 Firebase 專案與 Account Hub 應用程式清單端點。
+            檢視 Account Hub（身分與系統權限）及獨立 ltps-portal 專案（公告／手冊雲端同步）連線狀態。
           </p>
         </div>
 
@@ -111,6 +135,94 @@ export function SsoIntegrationView({
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>還原預設資料</span>
         </button>
+      </div>
+
+      {/* 雙專案即時連線診斷卡片 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-blue-700" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">
+                Account Hub SSO（登入與權限來源）
+              </h2>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full border ${
+                FIREBASE_ENV_STATUS.hubConfigured
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {FIREBASE_ENV_STATUS.hubConfigured ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>已設定</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>未設定</span>
+                </>
+              )}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            專案 ID：
+            <span className="font-mono text-slate-900">
+              {FIREBASE_ENV_STATUS.hubProjectId || '（尚未設定 VITE_HUB_FIREBASE_PROJECT_ID）'}
+            </span>
+          </p>
+          <p className="text-xs text-slate-500">
+            負責 Google 單一登入、即時同步 <code className="font-mono">/apps</code> 系統清單與呼叫{' '}
+            <code className="font-mono">accounts_issueAppToken</code> 簽發跨專案憑證。
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-blue-700" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900">
+                獨立 ltps-portal Firestore（入口雲端資料）
+              </h2>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full border ${
+                portalCloudStatus?.connected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {portalCloudStatus?.connected ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>已連線同步</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>待完成換證</span>
+                </>
+              )}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            專案 ID：
+            <span className="font-mono text-slate-900">
+              {FIREBASE_ENV_STATUS.portalProjectId || '（尚未設定 VITE_FIREBASE_PROJECT_ID）'}
+            </span>
+          </p>
+          {FIREBASE_ENV_STATUS.portalAppIdPlaceholder && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+              偵測到 <code className="font-mono">VITE_FIREBASE_APP_ID</code> 仍為範例佔位值，請於 Cloudflare Builds 改填實際的 Firebase Web App ID。
+            </p>
+          )}
+          <p className="text-xs text-slate-500">
+            {portalCloudStatus?.message ||
+              '存放系統公告、操作手冊、自訂系統顯示設定與個人釘選偏好。'}
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
@@ -186,7 +298,7 @@ export function SsoIntegrationView({
                 htmlFor="registry-endpoint"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                授權清單 API 路徑
+                授權清單 API 路徑（備援 REST）
               </label>
               <input
                 id="registry-endpoint"
@@ -245,7 +357,13 @@ export function SsoIntegrationView({
                   className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>{syncing ? '測試連線中...' : '測試遠端清單同步'}</span>
+                <span>
+                  {syncing
+                    ? '同步中...'
+                    : FIREBASE_ENV_STATUS.hubConfigured
+                      ? '立即同步 Account Hub'
+                      : '測試遠端清單同步'}
+                </span>
               </button>
             </div>
 
@@ -331,12 +449,9 @@ export function SsoIntegrationView({
           </div>
 
           <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/70 text-xs text-slate-600 leading-relaxed">
-            步驟摘要：先於 <span className="font-mono text-slate-800">{draft.hubUrl}</span> 註冊{' '}
-            <span className="font-mono text-slate-800">{draft.portalAppId}</span> 與目標 Firebase 專案{' '}
-            <span className="font-mono text-slate-800">{draft.firebaseProjectId}</span>
-            ，並在 Account Hub 新增{' '}
-            <span className="font-mono text-slate-800">GET {draft.registryEndpoint}</span>{' '}
-            依據權限回傳上述 JSON，即可達成「新增系統免改 Portal」的動態入口架構。
+            雙專案架構說明：前端透過 <span className="font-mono text-slate-800">ltps-account-hub</span> 完成 Google SSO 與權限同步，並透過{' '}
+            <span className="font-mono text-slate-800">accounts_issueAppToken(&apos;{draft.portalAppId}&apos;)</span> 換發{' '}
+            <span className="font-mono text-slate-800">{draft.firebaseProjectId}</span> Custom Token 讀寫入口專屬 Firestore。
           </div>
         </section>
       </div>

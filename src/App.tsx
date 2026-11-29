@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, LogOut, Menu, Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { ArrowUpRight, Loader2, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { AccountControlView } from './components/AccountControlView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { AnnouncementsView } from './components/AnnouncementsView';
@@ -24,6 +26,38 @@ import {
   DEFAULT_SDK_CONFIG,
   ROLE_LABELS,
 } from './data/defaultPortalData';
+import {
+  DEFAULT_HUB_URL_FROM_ENV,
+  DEFAULT_PORTAL_APP_ID_FROM_ENV,
+  FIREBASE_ENV_STATUS,
+  hubAuth,
+  hubDb,
+  isHubFirebaseConfigured,
+} from './lib/firebase';
+import {
+  callGetMyAccess,
+  callListHubAccounts,
+  canUserAccessHubApp,
+  exchangePortalCustomToken,
+  isPortalAdminAccount,
+  mapHubAccountToPortalUser,
+  mergeHubAppsWithPortalMeta,
+  signOutAllFirebase,
+  type HubAccountRecord,
+  type HubAppDefinition,
+} from './services/accountHubClient';
+import {
+  appendPortalAuditLogToCloud,
+  deletePortalAnnouncementFromCloud,
+  deletePortalAppMetaFromCloud,
+  deletePortalManualFromCloud,
+  loadPortalCloudData,
+  replacePortalAppsMetaInCloud,
+  savePortalAnnouncementToCloud,
+  savePortalAppMetaToCloud,
+  savePortalManualToCloud,
+  savePortalUserPrefsToCloud,
+} from './services/portalFirestore';
 import {
   AuditLogCategory,
   AuditLogEntry,
@@ -97,7 +131,9 @@ export default function App() {
     readStorage(STORAGE_KEYS.accounts, DEFAULT_ACCOUNTS)
   );
   const [sessionUid, setSessionUid] = useState<string | null>(() =>
-    readStorage<string | null>(STORAGE_KEYS.sessionUid, DEFAULT_ACCOUNTS[0].uid)
+    isHubFirebaseConfigured
+      ? null
+      : readStorage<string | null>(STORAGE_KEYS.sessionUid, DEFAULT_ACCOUNTS[0].uid)
   );
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() =>
     readStorage(STORAGE_KEYS.auditLogs, DEFAULT_AUDIT_LOGS)
@@ -114,12 +150,42 @@ export default function App() {
   const [announcements, setAnnouncements] = useState<PortalAnnouncement[]>(() =>
     readStorage(STORAGE_KEYS.announcements, DEFAULT_ANNOUNCEMENTS)
   );
-  const [sdkConfig, setSdkConfig] = useState<LtpsSdkConfig>(() =>
-    readStorage(STORAGE_KEYS.sdkConfig, DEFAULT_SDK_CONFIG)
-  );
+  const [sdkConfig, setSdkConfig] = useState<LtpsSdkConfig>(() => {
+    const saved = readStorage(STORAGE_KEYS.sdkConfig, DEFAULT_SDK_CONFIG);
+    return {
+      ...DEFAULT_SDK_CONFIG,
+      ...saved,
+      hubUrl: saved.hubUrl || DEFAULT_HUB_URL_FROM_ENV,
+      portalAppId:
+        saved.portalAppId === 'ltps-portal'
+          ? DEFAULT_PORTAL_APP_ID_FROM_ENV
+          : saved.portalAppId || DEFAULT_PORTAL_APP_ID_FROM_ENV,
+      firebaseProjectId:
+        FIREBASE_ENV_STATUS.portalProjectId ||
+        saved.firebaseProjectId ||
+        DEFAULT_SDK_CONFIG.firebaseProjectId,
+    };
+  });
   const [recentVisits, setRecentVisits] = useState<Record<string, string>>(() =>
     readStorage(STORAGE_KEYS.visits, {})
   );
+
+  // Firebase 雙專案真實 SSO 狀態
+  const [authLoading, setAuthLoading] = useState<boolean>(isHubFirebaseConfigured);
+  const [hubUser, setHubUser] = useState<User | null>(null);
+  const [hubAccount, setHubAccount] = useState<HubAccountRecord | null>(null);
+  const [hubApps, setHubApps] = useState<HubAppDefinition[]>([]);
+  const [hubAuthError, setHubAuthError] = useState<string | null>(null);
+  const [portalCloudUid, setPortalCloudUid] = useState<string | null>(null);
+  const [portalCloudStatus, setPortalCloudStatus] = useState<{
+    connected: boolean;
+    message: string;
+  }>({
+    connected: false,
+    message: FIREBASE_ENV_STATUS.portalConfigured
+      ? '登入 Account Hub 後自動換發 ltps-portal 跨專案憑證並同步資料。'
+      : '尚未設定獨立 ltps-portal Firebase 變數（VITE_FIREBASE_*），目前使用本機儲存。',
+  });
 
   const [activeSection, setActiveSection] = useState<PortalNavSection>('launcher');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -127,15 +193,227 @@ export default function App() {
   const [createAppSignal, setCreateAppSignal] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const appsRef = useRef(apps);
+  appsRef.current = apps;
+  const sdkConfigRef = useRef(sdkConfig);
+  sdkConfigRef.current = sdkConfig;
+
+  const hydrateFromHub = useCallback(
+    async (
+      fbUser: User,
+      forceTokenRefresh = false
+    ): Promise<{ ok: boolean; message: string }> => {
+      try {
+        if (forceTokenRefresh) {
+          await fbUser.getIdToken(true);
+        }
+        const accessRes = await callGetMyAccess(null);
+        if (accessRes.claimsSynced) {
+          await fbUser.getIdToken(true);
+        }
+
+        const account = accessRes.exists ? accessRes.account : null;
+        if (!account) {
+          setHubAccount(null);
+          setHubApps([]);
+          setPortalCloudUid(null);
+          setHubAuthError('此帳號尚未於利澤國小帳號中心建檔，請聯絡系統管理員。');
+          await signOutAllFirebase();
+          return { ok: false, message: '找不到對應的校務帳號權限資料。' };
+        }
+
+        if (account.globalStatus !== 'active') {
+          setHubAccount(null);
+          setHubApps([]);
+          setPortalCloudUid(null);
+          setHubAuthError('此帳號已全校停用，請聯絡系統管理員。');
+          await signOutAllFirebase();
+          return { ok: false, message: '此帳號已全校停用。' };
+        }
+
+        const portalAppId = sdkConfigRef.current.portalAppId || DEFAULT_PORTAL_APP_ID_FROM_ENV;
+        if (account.apps?.[portalAppId]?.status === 'disabled') {
+          setHubAccount(null);
+          setHubApps([]);
+          setPortalCloudUid(null);
+          setHubAuthError('此帳號的系統入口權限已停用，請聯絡系統管理員。');
+          await signOutAllFirebase();
+          return { ok: false, message: '此帳號的系統入口權限已停用。' };
+        }
+
+        const remoteHubApps = accessRes.apps ?? [];
+        const adminFlag = isPortalAdminAccount(account, portalAppId);
+        setHubAuthError(null);
+        setHubAccount(account);
+        setHubApps(remoteHubApps);
+
+        // 換發獨立 ltps-portal Firebase 專案的 Custom Token 並載入 Firestore 雲端資料
+        let cloudAppsMeta: PortalApp[] = appsRef.current;
+        if (FIREBASE_ENV_STATUS.portalConfigured) {
+          const broker = await exchangePortalCustomToken(portalAppId);
+          if (broker.ok) {
+            const targetUid = broker.uid || account.uid;
+            setPortalCloudUid(targetUid);
+            const cloud = await loadPortalCloudData(targetUid, adminFlag);
+            if (cloud.ok && cloud.data) {
+              setPortalCloudStatus({
+                connected: true,
+                message: `已透過跨專案 Custom Token 連線至 ${broker.targetProjectId || FIREBASE_ENV_STATUS.portalProjectId} Firestore。`,
+              });
+              if (cloud.data.announcements) {
+                setAnnouncements(cloud.data.announcements);
+              }
+              if (cloud.data.manualArticles) {
+                setManualArticles(cloud.data.manualArticles);
+              }
+              if (cloud.data.auditLogs) {
+                setAuditLogs(cloud.data.auditLogs);
+              }
+              if (cloud.data.pinnedIds) {
+                setPinnedIds(cloud.data.pinnedIds);
+              }
+              if (cloud.data.recentVisits) {
+                setRecentVisits(cloud.data.recentVisits);
+              }
+              if (cloud.data.appsMeta) {
+                cloudAppsMeta = cloud.data.appsMeta;
+              }
+            } else {
+              setPortalCloudStatus({
+                connected: false,
+                message:
+                  cloud.error ||
+                  '已完成 Custom Token 換證，但無法讀取 ltps-portal Firestore（請確認已建立資料庫與部署 firestore.rules）。',
+              });
+            }
+          } else {
+            setPortalCloudUid(null);
+            setPortalCloudStatus({
+              connected: false,
+              message:
+                broker.errorMessage ||
+                '尚未完成 ltps-portal 跨專案換證，暫以本機儲存模式運作。',
+            });
+          }
+        }
+
+        const mergedApps = mergeHubAppsWithPortalMeta(
+          remoteHubApps,
+          cloudAppsMeta,
+          sdkConfigRef.current.hubUrl,
+          portalAppId
+        );
+        setApps(mergedApps);
+
+        // 若為校級超級管理員，順便同步 Account Hub 全校帳號名冊供總覽檢視
+        if (account.isSuperAdmin) {
+          void callListHubAccounts()
+            .then((res) => {
+              const mapped = res.accounts.map((acc) =>
+                mapHubAccountToPortalUser(acc, portalAppId)
+              );
+              if (mapped.length > 0) setAccounts(mapped);
+            })
+            .catch(() => {
+              // 無法讀取全校名冊時不影響入口主流程
+            });
+        } else {
+          setAccounts([mapHubAccountToPortalUser(account, portalAppId)]);
+        }
+
+        return {
+          ok: true,
+          message: `已從 Account Hub 同步 ${remoteHubApps.length} 個系統與權限設定。`,
+        };
+      } catch (err: unknown) {
+        const e = err as { message?: string };
+        const msg =
+          e?.message || '無法連線至 Account Hub 驗證權限，請確認網路與專案設定。';
+        setHubAuthError(msg);
+        return { ok: false, message: msg };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!isHubFirebaseConfigured || !hubAuth) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    let docUnsub: (() => void) | null = null;
+    let lastClaimsVersion: number | null = null;
+
+    const authUnsub = onAuthStateChanged(hubAuth, (fbUser) => {
+      docUnsub?.();
+      docUnsub = null;
+      lastClaimsVersion = null;
+
+      if (cancelled) return;
+      setHubUser(fbUser);
+
+      if (!fbUser) {
+        setHubAccount(null);
+        setHubApps([]);
+        setPortalCloudUid(null);
+        setAuthLoading(false);
+        return;
+      }
+
+      setAuthLoading(true);
+      void hydrateFromHub(fbUser, false);
+
+      if (hubDb) {
+        docUnsub = onSnapshot(
+          doc(hubDb, 'accounts', fbUser.uid),
+          (snap) => {
+            if (cancelled || !snap.exists()) return;
+            const data = snap.data() as { claimsVersion?: number };
+            const nextVer =
+              typeof data.claimsVersion === 'number' ? data.claimsVersion : 1;
+            if (lastClaimsVersion !== null && nextVer !== lastClaimsVersion) {
+              void hydrateFromHub(fbUser, true);
+            }
+            lastClaimsVersion = nextVer;
+          },
+          () => {
+            // 即時監聽失敗時不影響主流程
+          }
+        );
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      docUnsub?.();
+      authUnsub();
+    };
+  }, [hydrateFromHub]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.apps, JSON.stringify(apps));
       window.localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accounts));
-      window.localStorage.setItem(STORAGE_KEYS.sessionUid, JSON.stringify(sessionUid));
+      if (!isHubFirebaseConfigured) {
+        window.localStorage.setItem(
+          STORAGE_KEYS.sessionUid,
+          JSON.stringify(sessionUid)
+        );
+      }
       window.localStorage.setItem(STORAGE_KEYS.auditLogs, JSON.stringify(auditLogs));
-      window.localStorage.setItem(STORAGE_KEYS.manual, JSON.stringify(manualArticles));
+      window.localStorage.setItem(
+        STORAGE_KEYS.manual,
+        JSON.stringify(manualArticles)
+      );
       window.localStorage.setItem(STORAGE_KEYS.pinned, JSON.stringify(pinnedIds));
-      window.localStorage.setItem(STORAGE_KEYS.announcements, JSON.stringify(announcements));
+      window.localStorage.setItem(
+        STORAGE_KEYS.announcements,
+        JSON.stringify(announcements)
+      );
       window.localStorage.setItem(STORAGE_KEYS.sdkConfig, JSON.stringify(sdkConfig));
       window.localStorage.setItem(STORAGE_KEYS.visits, JSON.stringify(recentVisits));
     } catch {
@@ -170,12 +448,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const currentUser = useMemo(() => {
+  const currentUser = useMemo<PortalUserAccount | null>(() => {
+    if (isHubFirebaseConfigured) {
+      if (!hubAccount || hubAccount.globalStatus !== 'active') return null;
+      return mapHubAccountToPortalUser(hubAccount, sdkConfig.portalAppId);
+    }
     if (!sessionUid) return null;
     const found = accounts.find((a) => a.uid === sessionUid);
     if (!found || found.status !== 'active') return null;
     return found;
-  }, [accounts, sessionUid]);
+  }, [accounts, sessionUid, hubAccount, sdkConfig.portalAppId]);
 
   const appendAuditLog = useCallback(
     (params: {
@@ -200,11 +482,16 @@ export default function App() {
         outcome: params.outcome ?? 'success',
       };
       setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
+      if (portalCloudStatus.connected) {
+        void appendPortalAuditLogToCloud(entry).catch(() => {});
+      }
     },
-    [currentUser]
+    [currentUser, portalCloudStatus.connected]
   );
 
-  const isAdmin = currentUser?.role === 'admin';
+  const isAdmin = isHubFirebaseConfigured
+    ? isPortalAdminAccount(hubAccount, sdkConfig.portalAppId)
+    : currentUser?.role === 'admin';
 
   // Hard UI route guard preventing non-admin access to management sections
   const safeSelectSection = useCallback(
@@ -226,14 +513,33 @@ export default function App() {
     [isAdmin, appendAuditLog]
   );
 
+  const hubManagedAppIds = useMemo(() => {
+    const ids = new Set<string>(['ltps-account-hub']);
+    for (const a of hubApps) {
+      if (a.id) ids.add(a.id);
+    }
+    return ids;
+  }, [hubApps]);
+
   const authorizedApps = useMemo(() => {
     if (!currentUser) return [];
+    if (isHubFirebaseConfigured && hubAccount) {
+      return apps.filter((app) => {
+        if (hubManagedAppIds.has(app.appId)) {
+          return canUserAccessHubApp(hubAccount, app.appId, sdkConfig.portalAppId);
+        }
+        return (
+          app.allowedRoles.includes(currentUser.role) ||
+          currentUser.extraAppIds.includes(app.appId)
+        );
+      });
+    }
     return apps.filter(
       (app) =>
         app.allowedRoles.includes(currentUser.role) ||
         currentUser.extraAppIds.includes(app.appId)
     );
-  }, [apps, currentUser]);
+  }, [apps, currentUser, hubAccount, hubManagedAppIds, sdkConfig.portalAppId]);
 
   const activeNoticeCount = useMemo(
     () => announcements.filter((a) => a.active).length,
@@ -250,7 +556,10 @@ export default function App() {
         outcome: 'blocked',
         actorOverride: account,
       });
-      return { ok: false, message: '此帳號目前處於「已停用」狀態，請聯繫資訊組管理員重新啟用。' };
+      return {
+        ok: false,
+        message: '此帳號目前處於「已停用」狀態，請聯繫資訊組管理員重新啟用。',
+      };
     }
 
     const now = formatNowTimestamp();
@@ -271,6 +580,7 @@ export default function App() {
   };
 
   const handleSwitchAccount = (uid: string) => {
+    if (isHubFirebaseConfigured) return;
     const nextAcc = accounts.find((a) => a.uid === uid);
     if (!nextAcc) return;
     handleSignIn(nextAcc);
@@ -282,17 +592,34 @@ export default function App() {
         category: 'auth',
         action: '登出入口系統',
         target: sdkConfig.portalAppId,
-        detail: `${currentUser.name} 已主動結束本機登入工作階段。`,
+        detail: `${currentUser.name} 已主動結束登入工作階段。`,
       });
     }
-    setSessionUid(null);
     setPaletteOpen(false);
+    if (isHubFirebaseConfigured) {
+      void signOutAllFirebase().then(() => {
+        setHubAccount(null);
+        setHubApps([]);
+        setPortalCloudUid(null);
+      });
+    } else {
+      setSessionUid(null);
+    }
   };
 
   const handleTogglePin = (appId: string) => {
-    setPinnedIds((prev) =>
-      prev.includes(appId) ? prev.filter((id) => id !== appId) : [...prev, appId]
-    );
+    setPinnedIds((prev) => {
+      const next = prev.includes(appId)
+        ? prev.filter((id) => id !== appId)
+        : [...prev, appId];
+      if (portalCloudStatus.connected && portalCloudUid) {
+        void savePortalUserPrefsToCloud(portalCloudUid, {
+          pinnedIds: next,
+          recentVisits,
+        }).catch(() => {});
+      }
+      return next;
+    });
   };
 
   const handleRecordVisit = (appId: string) => {
@@ -301,7 +628,16 @@ export default function App() {
     const formatted = `${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes()
     ).padStart(2, '0')}`;
-    setRecentVisits((prev) => ({ ...prev, [appId]: formatted }));
+    setRecentVisits((prev) => {
+      const next = { ...prev, [appId]: formatted };
+      if (portalCloudStatus.connected && portalCloudUid) {
+        void savePortalUserPrefsToCloud(portalCloudUid, {
+          pinnedIds,
+          recentVisits: next,
+        }).catch(() => {});
+      }
+      return next;
+    });
     appendAuditLog({
       category: 'app',
       action: '開啟子系統',
@@ -322,6 +658,11 @@ export default function App() {
         prev.map((id) => (id === originalAppId ? nextApp.appId : id))
       );
     }
+    if (portalCloudStatus.connected) {
+      void savePortalAppMetaToCloud(nextApp, originalAppId).catch(() => {
+        setToastMessage('雲端同步系統設定失敗，請確認管理員權限與網路狀態。');
+      });
+    }
     appendAuditLog({
       category: 'app',
       action: originalAppId ? '更新系統註冊設定' : '註冊新系統',
@@ -334,6 +675,9 @@ export default function App() {
     const target = apps.find((a) => a.appId === appId);
     setApps((prev) => prev.filter((item) => item.appId !== appId));
     setPinnedIds((prev) => prev.filter((id) => id !== appId));
+    if (portalCloudStatus.connected) {
+      void deletePortalAppMetaFromCloud(appId).catch(() => {});
+    }
     appendAuditLog({
       category: 'app',
       action: '移除已註冊系統',
@@ -345,6 +689,9 @@ export default function App() {
 
   const handleImportApps = (imported: PortalApp[]) => {
     setApps(imported);
+    if (portalCloudStatus.connected) {
+      void replacePortalAppsMetaInCloud(imported).catch(() => {});
+    }
     appendAuditLog({
       category: 'app',
       action: '匯入系統註冊表',
@@ -355,7 +702,9 @@ export default function App() {
 
   const handleSaveAccount = (account: PortalUserAccount, isNew: boolean) => {
     setAccounts((prev) =>
-      isNew ? [account, ...prev] : prev.map((a) => (a.uid === account.uid ? account : a))
+      isNew
+        ? [account, ...prev]
+        : prev.map((a) => (a.uid === account.uid ? account : a))
     );
     appendAuditLog({
       category: 'account',
@@ -363,9 +712,16 @@ export default function App() {
       target: account.email,
       detail: `${account.name}（${ROLE_LABELS[account.role]} · ${account.status === 'active' ? '啟用中' : '已停用'}）。`,
     });
+    if (isHubFirebaseConfigured) {
+      setToastMessage('正式帳號異動請至「帳號與權限中心（Account Hub）」操作，本頁僅同步顯示。');
+    }
   };
 
   const handleToggleAccountStatus = (uid: string) => {
+    if (isHubFirebaseConfigured) {
+      setToastMessage('正式帳號啟停請至「帳號與權限中心（Account Hub）」操作。');
+      return;
+    }
     const target = accounts.find((a) => a.uid === uid);
     if (!target) return;
     const nextStatus = target.status === 'active' ? 'suspended' : 'active';
@@ -387,6 +743,10 @@ export default function App() {
   };
 
   const handleDeleteAccount = (uid: string) => {
+    if (isHubFirebaseConfigured) {
+      setToastMessage('正式帳號管理請至「帳號與權限中心（Account Hub）」操作。');
+      return;
+    }
     const target = accounts.find((a) => a.uid === uid);
     setAccounts((prev) => prev.filter((a) => a.uid !== uid));
     appendAuditLog({
@@ -405,9 +765,11 @@ export default function App() {
     const nextRoles = currentlyAllowed
       ? target.allowedRoles.filter((r) => r !== role)
       : [...target.allowedRoles, role];
-    setApps((prev) =>
-      prev.map((a) => (a.appId === appId ? { ...a, allowedRoles: nextRoles } : a))
-    );
+    const updatedApp = { ...target, allowedRoles: nextRoles };
+    setApps((prev) => prev.map((a) => (a.appId === appId ? updatedApp : a)));
+    if (portalCloudStatus.connected) {
+      void savePortalAppMetaToCloud(updatedApp).catch(() => {});
+    }
     appendAuditLog({
       category: 'account',
       action: '調整角色權限矩陣',
@@ -427,8 +789,10 @@ export default function App() {
 
   const handleResetDefaults = () => {
     setApps(DEFAULT_APPS);
-    setAccounts(DEFAULT_ACCOUNTS);
-    setSessionUid(DEFAULT_ACCOUNTS[0].uid);
+    if (!isHubFirebaseConfigured) {
+      setAccounts(DEFAULT_ACCOUNTS);
+      setSessionUid(DEFAULT_ACCOUNTS[0].uid);
+    }
     setManualArticles(DEFAULT_MANUAL_ARTICLES);
     setPinnedIds(DEFAULT_APPS.map((a) => a.appId));
     setAnnouncements(DEFAULT_ANNOUNCEMENTS);
@@ -437,11 +801,30 @@ export default function App() {
     appendAuditLog({
       category: 'sso',
       action: '還原預設系統設定',
-      target: 'ltps-portal',
-      detail: '已將系統清單、帳號與 SSO 設定重設為初始值。',
+      target: sdkConfig.portalAppId,
+      detail: '已將系統清單、手冊與 SSO 設定重設為初始值。',
       outcome: 'warning',
     });
   };
+
+  const handleRefreshHubSync = useCallback(async () => {
+    if (!hubUser) {
+      return { ok: false, message: '尚未登入 Account Hub，無法同步。' };
+    }
+    return hydrateFromHub(hubUser, true);
+  }, [hubUser, hydrateFromHub]);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 px-4 text-slate-600">
+        <BrandMark className="w-12 h-12 shadow-sm" />
+        <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+          <Loader2 className="w-4 h-4 animate-spin text-blue-700" aria-hidden="true" />
+          <span>正在驗證 Account Hub 單一登入與校務權限...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
@@ -450,6 +833,7 @@ export default function App() {
           accounts={accounts}
           sdkConfig={sdkConfig}
           onSignIn={handleSignIn}
+          externalError={hubAuthError}
         />
         <OfflineIndicator />
       </>
@@ -519,7 +903,7 @@ export default function App() {
                 className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>切換／登出</span>
+                <span>{isHubFirebaseConfigured ? '登出' : '切換／登出'}</span>
               </button>
             </div>
           </div>
@@ -607,6 +991,8 @@ export default function App() {
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
         onPwaInstalled={() => setToastMessage('已安裝 LTPS 系統入口應用程式')}
+        isSsoLive={isHubFirebaseConfigured}
+        portalCloudSynced={portalCloudStatus.connected}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -690,6 +1076,9 @@ export default function App() {
               isAdmin
               onAddArticle={(article) => {
                 setManualArticles((prev) => [article, ...prev]);
+                if (portalCloudStatus.connected) {
+                  void savePortalManualToCloud(article).catch(() => {});
+                }
                 appendAuditLog({
                   category: 'announcement',
                   action: '新增操作手冊條目',
@@ -699,6 +1088,9 @@ export default function App() {
               }}
               onDeleteArticle={(id) => {
                 setManualArticles((prev) => prev.filter((item) => item.id !== id));
+                if (portalCloudStatus.connected) {
+                  void deletePortalManualFromCloud(id).catch(() => {});
+                }
               }}
               onNotify={setToastMessage}
             />
@@ -741,6 +1133,9 @@ export default function App() {
               announcements={announcements}
               onAddAnnouncement={(notice) => {
                 setAnnouncements((prev) => [notice, ...prev]);
+                if (portalCloudStatus.connected) {
+                  void savePortalAnnouncementToCloud(notice).catch(() => {});
+                }
                 appendAuditLog({
                   category: 'announcement',
                   action: '發布系統公告',
@@ -756,6 +1151,12 @@ export default function App() {
                   )
                 );
                 if (target) {
+                  if (portalCloudStatus.connected) {
+                    void savePortalAnnouncementToCloud({
+                      ...target,
+                      active: !target.active,
+                    }).catch(() => {});
+                  }
                   appendAuditLog({
                     category: 'announcement',
                     action: target.active ? '停用系統公告' : '啟用系統公告',
@@ -767,6 +1168,9 @@ export default function App() {
               onDeleteAnnouncement={(id) => {
                 const target = announcements.find((a) => a.id === id);
                 setAnnouncements((prev) => prev.filter((item) => item.id !== id));
+                if (portalCloudStatus.connected) {
+                  void deletePortalAnnouncementFromCloud(id).catch(() => {});
+                }
                 appendAuditLog({
                   category: 'announcement',
                   action: '刪除系統公告',
@@ -803,6 +1207,8 @@ export default function App() {
               }}
               onResetDefaults={handleResetDefaults}
               onNotify={setToastMessage}
+              onRefreshHubSync={handleRefreshHubSync}
+              portalCloudStatus={portalCloudStatus}
             />
           )}
         </main>
