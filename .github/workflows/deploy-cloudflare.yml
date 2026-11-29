@@ -21,16 +21,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Type check
         run: npm run lint
 
       - name: Build production bundle
         run: npm run build
+        env:
+          VITE_LTPS_HUB_URL: ${{ vars.VITE_LTPS_HUB_URL || 'https://ltps-account-hub.mihsia.workers.dev' }}
+          VITE_LTPS_APP_ID: ${{ vars.VITE_LTPS_APP_ID || 'ltps-portal' }}
+          VITE_LTPS_SSO_LOGIN_PATH: ${{ vars.VITE_LTPS_SSO_LOGIN_PATH || '/' }}
+          VITE_LTPS_SSO_VERIFY_ENDPOINT: ${{ vars.VITE_LTPS_SSO_VERIFY_ENDPOINT || '/api/sso/exchange' }}
+          VITE_LTPS_REGISTRY_ENDPOINT: ${{ vars.VITE_LTPS_REGISTRY_ENDPOINT || '/api/portal/apps' }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_ENABLE_LOCAL_PREVIEW: 'false'
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3

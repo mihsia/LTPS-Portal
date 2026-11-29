@@ -43,10 +43,10 @@ export const MANUAL_CHAPTER_LABELS: Record<ManualArticle['chapter'], string> = {
 };
 
 export const DEFAULT_SDK_CONFIG: LtpsSdkConfig = {
-  hubUrl: 'https://ltps-account-hub.mihsia.workers.dev',
-  portalAppId: 'ltps-portal',
-  firebaseProjectId: 'ltps-portal-prod',
-  registryEndpoint: '/api/portal/apps',
+  hubUrl: import.meta.env.VITE_LTPS_HUB_URL || 'https://ltps-account-hub.mihsia.workers.dev',
+  portalAppId: import.meta.env.VITE_LTPS_APP_ID || 'ltps-portal',
+  firebaseProjectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'ltps-portal-prod',
+  registryEndpoint: import.meta.env.VITE_LTPS_REGISTRY_ENDPOINT || '/api/portal/apps',
   ssoRedirectMode: 'new-tab',
 };
 

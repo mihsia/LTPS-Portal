@@ -25,6 +25,14 @@ import {
   ROLE_LABELS,
 } from './data/defaultPortalData';
 import {
+  completeAccountHubSsoCallback,
+  consumeSsoCallbackFromUrl,
+  getRuntimeAuthConfig,
+  signOutAccountHub,
+  subscribeFirebaseSsoAuth,
+  type VerifiedSsoSession,
+} from './lib/accountHubAuth';
+import {
   AuditLogCategory,
   AuditLogEntry,
   LtpsSdkConfig,
@@ -39,7 +47,6 @@ import {
 const STORAGE_KEYS = {
   apps: 'ltps_portal_apps_v2',
   accounts: 'ltps_portal_accounts_v2',
-  sessionUid: 'ltps_portal_session_uid_v2',
   auditLogs: 'ltps_portal_audit_logs_v2',
   manual: 'ltps_portal_manual_v2',
   pinned: 'ltps_portal_pinned_v2',
@@ -96,9 +103,6 @@ export default function App() {
   const [accounts, setAccounts] = useState<PortalUserAccount[]>(() =>
     readStorage(STORAGE_KEYS.accounts, DEFAULT_ACCOUNTS)
   );
-  const [sessionUid, setSessionUid] = useState<string | null>(() =>
-    readStorage<string | null>(STORAGE_KEYS.sessionUid, DEFAULT_ACCOUNTS[0].uid)
-  );
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() =>
     readStorage(STORAGE_KEYS.auditLogs, DEFAULT_AUDIT_LOGS)
   );
@@ -121,17 +125,24 @@ export default function App() {
     readStorage(STORAGE_KEYS.visits, {})
   );
 
+  // Authenticated session is held strictly in memory (never auto-logged-in or stored in localStorage)
+  const [verifiedSession, setVerifiedSession] = useState<VerifiedSsoSession | null>(null);
+  const [impersonatedUid, setImpersonatedUid] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
   const [activeSection, setActiveSection] = useState<PortalNavSection>('launcher');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [createAppSignal, setCreateAppSignal] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const runtimeAuthConfig = useMemo(() => getRuntimeAuthConfig(sdkConfig), [sdkConfig]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.apps, JSON.stringify(apps));
       window.localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accounts));
-      window.localStorage.setItem(STORAGE_KEYS.sessionUid, JSON.stringify(sessionUid));
       window.localStorage.setItem(STORAGE_KEYS.auditLogs, JSON.stringify(auditLogs));
       window.localStorage.setItem(STORAGE_KEYS.manual, JSON.stringify(manualArticles));
       window.localStorage.setItem(STORAGE_KEYS.pinned, JSON.stringify(pinnedIds));
@@ -144,7 +155,6 @@ export default function App() {
   }, [
     apps,
     accounts,
-    sessionUid,
     auditLogs,
     manualArticles,
     pinnedIds,
@@ -152,6 +162,56 @@ export default function App() {
     sdkConfig,
     recentVisits,
   ]);
+
+  // Clear legacy unauthenticated auto-session key if present from earlier builds
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('ltps_portal_session_uid_v2');
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  // Bootstrap real Account Hub SSO callback & Firebase Auth state
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: () => void = () => {};
+
+    const initAuth = async () => {
+      setAuthChecking(true);
+      const callback = consumeSsoCallbackFromUrl();
+      if (callback) {
+        const result = await completeAccountHubSsoCallback(runtimeAuthConfig, callback);
+        if (active && !result.ok) {
+          setAuthError(result.error ?? 'Account Hub 單一登入驗證失敗。');
+        }
+      }
+
+      if (!runtimeAuthConfig.isFirebaseConfigured) {
+        if (active) setAuthChecking(false);
+        return;
+      }
+
+      unsubscribe = subscribeFirebaseSsoAuth(runtimeAuthConfig, accounts, (session) => {
+        if (!active) return;
+        if (session && session.user.status === 'suspended') {
+          setVerifiedSession(null);
+          setAuthError('此帳號目前處於「已停用」狀態，請聯繫資訊組管理員。');
+          setAuthChecking(false);
+          return;
+        }
+        setVerifiedSession(session);
+        setAuthChecking(false);
+      });
+    };
+
+    void initAuth();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [runtimeAuthConfig]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -170,12 +230,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Effective user supports Admin-only view preview while preserving real verified identity
+  const realUser = verifiedSession?.user ?? null;
   const currentUser = useMemo(() => {
-    if (!sessionUid) return null;
-    const found = accounts.find((a) => a.uid === sessionUid);
-    if (!found || found.status !== 'active') return null;
-    return found;
-  }, [accounts, sessionUid]);
+    if (!realUser) return null;
+    if (realUser.role === 'admin' && impersonatedUid) {
+      const target = accounts.find((a) => a.uid === impersonatedUid && a.status === 'active');
+      if (target) return target;
+    }
+    return realUser;
+  }, [realUser, impersonatedUid, accounts]);
 
   const appendAuditLog = useCallback(
     (params: {
@@ -186,7 +250,7 @@ export default function App() {
       outcome?: AuditLogEntry['outcome'];
       actorOverride?: PortalUserAccount;
     }) => {
-      const actor = params.actorOverride ?? currentUser;
+      const actor = params.actorOverride ?? realUser;
       const entry: AuditLogEntry = {
         id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         timestamp: formatNowTimestamp(),
@@ -201,7 +265,7 @@ export default function App() {
       };
       setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
     },
-    [currentUser]
+    [realUser]
   );
 
   const isAdmin = currentUser?.role === 'admin';
@@ -240,7 +304,11 @@ export default function App() {
     [announcements]
   );
 
-  const handleSignIn = (account: PortalUserAccount) => {
+  // Only callable when VITE_ENABLE_LOCAL_PREVIEW === 'true'
+  const handleLocalPreviewSignIn = (account: PortalUserAccount) => {
+    if (!runtimeAuthConfig.isLocalPreviewEnabled) {
+      return { ok: false, message: '正式環境僅允許透過 Account Hub 單一登入。' };
+    }
     if (account.status !== 'active') {
       appendAuditLog({
         category: 'auth',
@@ -257,36 +325,53 @@ export default function App() {
     setAccounts((prev) =>
       prev.map((a) => (a.uid === account.uid ? { ...a, lastLoginAt: now } : a))
     );
-    setSessionUid(account.uid);
+    setVerifiedSession({
+      user: { ...account, lastLoginAt: now },
+      idToken: null,
+      source: 'local-preview',
+    });
+    setImpersonatedUid(null);
+    setAuthError(null);
     setActiveSection('launcher');
     appendAuditLog({
       category: 'auth',
-      action: 'SSO 登入成功',
+      action: '開發預覽登入',
       target: sdkConfig.portalAppId,
-      detail: `${account.name}（${ROLE_LABELS[account.role]}）完成入口身分驗證。`,
+      detail: `${account.name}（${ROLE_LABELS[account.role]}）以本機開發預覽模式進入。`,
       actorOverride: account,
     });
     setToastMessage(`歡迎回來，${account.name}`);
     return { ok: true };
   };
 
-  const handleSwitchAccount = (uid: string) => {
-    const nextAcc = accounts.find((a) => a.uid === uid);
-    if (!nextAcc) return;
-    handleSignIn(nextAcc);
+  const handleAdminPreviewSwitch = (uid: string) => {
+    if (realUser?.role !== 'admin') return;
+    if (uid === realUser.uid) {
+      setImpersonatedUid(null);
+      setToastMessage('已恢復系統管理員視角');
+      return;
+    }
+    const target = accounts.find((a) => a.uid === uid && a.status === 'active');
+    if (!target) return;
+    setImpersonatedUid(target.uid);
+    setActiveSection('launcher');
+    setToastMessage(`已切換預覽視角：${target.name}（${ROLE_LABELS[target.role]}）`);
   };
 
-  const handleSignOut = () => {
-    if (currentUser) {
+  const handleSignOut = async () => {
+    if (realUser) {
       appendAuditLog({
         category: 'auth',
         action: '登出入口系統',
         target: sdkConfig.portalAppId,
-        detail: `${currentUser.name} 已主動結束本機登入工作階段。`,
+        detail: `${realUser.name} 已主動登出並清除驗證工作階段。`,
       });
     }
-    setSessionUid(null);
+    await signOutAccountHub(runtimeAuthConfig);
+    setVerifiedSession(null);
+    setImpersonatedUid(null);
     setPaletteOpen(false);
+    setActiveSection('launcher');
   };
 
   const handleTogglePin = (appId: string) => {
@@ -428,7 +513,6 @@ export default function App() {
   const handleResetDefaults = () => {
     setApps(DEFAULT_APPS);
     setAccounts(DEFAULT_ACCOUNTS);
-    setSessionUid(DEFAULT_ACCOUNTS[0].uid);
     setManualArticles(DEFAULT_MANUAL_ARTICLES);
     setPinnedIds(DEFAULT_APPS.map((a) => a.appId));
     setAnnouncements(DEFAULT_ANNOUNCEMENTS);
@@ -443,13 +527,25 @@ export default function App() {
     });
   };
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 px-4">
+        <BrandMark className="w-12 h-12" />
+        <p className="text-sm font-medium text-slate-600">正在驗證 Account Hub 登入狀態...</p>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <>
         <LoginGateView
           accounts={accounts}
-          sdkConfig={sdkConfig}
-          onSignIn={handleSignIn}
+          runtimeConfig={runtimeAuthConfig}
+          authError={authError}
+          onLocalPreviewSignIn={
+            runtimeAuthConfig.isLocalPreviewEnabled ? handleLocalPreviewSignIn : undefined
+          }
         />
         <OfflineIndicator />
       </>
@@ -459,8 +555,25 @@ export default function App() {
   // Standard User Shell: Minimal distraction-free top-bar portal (no admin sidebar or controls)
   if (!isAdmin) {
     const effectiveSection = activeSection === 'manual' ? 'manual' : 'launcher';
+    const isAdminPreviewing = realUser?.role === 'admin' && Boolean(impersonatedUid);
+
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+        {isAdminPreviewing && (
+          <div className="bg-slate-900 text-white text-xs px-4 py-2 flex items-center justify-between gap-3">
+            <span>
+              管理員權限預覽中：目前正以「{currentUser.name}（{ROLE_LABELS[currentUser.role]}）」視角檢視
+            </span>
+            <button
+              type="button"
+              onClick={() => setImpersonatedUid(null)}
+              className="px-2.5 py-1 text-xs font-semibold bg-white text-slate-900 rounded hover:bg-slate-100 whitespace-nowrap shrink-0"
+            >
+              返回管理員視角
+            </button>
+          </div>
+        )}
+
         <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200">
           <div className="h-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
             <button
@@ -515,11 +628,11 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={handleSignOut}
+                onClick={() => void handleSignOut()}
                 className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>切換／登出</span>
+                <span>登出</span>
               </button>
             </div>
           </div>
@@ -563,7 +676,7 @@ export default function App() {
           isAdmin={false}
           onSelectSection={safeSelectSection}
           onOpenDrawer={() => undefined}
-          onSignOut={handleSignOut}
+          onSignOut={() => void handleSignOut()}
         />
 
         <CommandPaletteModal
@@ -599,8 +712,8 @@ export default function App() {
         onSelectSection={safeSelectSection}
         currentUser={currentUser}
         accounts={accounts}
-        onSwitchAccount={handleSwitchAccount}
-        onSignOut={handleSignOut}
+        onSwitchAccount={handleAdminPreviewSwitch}
+        onSignOut={() => void handleSignOut()}
         appCount={authorizedApps.length}
         activeNoticeCount={activeNoticeCount}
         auditCount={auditLogs.length}
@@ -813,7 +926,7 @@ export default function App() {
         isAdmin
         onSelectSection={safeSelectSection}
         onOpenDrawer={() => setMobileNavOpen(true)}
-        onSignOut={handleSignOut}
+        onSignOut={() => void handleSignOut()}
       />
 
       <CommandPaletteModal
