@@ -1,0 +1,6 @@
+{
+  "name": "LTPS 系統入口",
+  "description": "整合帳號權限中心、校園巡檢與財務預算等系統的統一應用程式入口儀表板，支援 @ltps/account-sdk 跨專案單一登入。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
