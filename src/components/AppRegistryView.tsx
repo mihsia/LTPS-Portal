@@ -14,8 +14,20 @@ import {
   STATUS_LABELS,
 } from '../data/defaultPortalData';
 import { isSafeHttpUrl } from '../services/ltpsAuth';
-import { AppIconKey, AppStatus, PortalApp, UserRole } from '../types/portal';
-import { APP_ICON_OPTIONS, AppIcon } from './AppIcon';
+import {
+  AppColorTheme,
+  AppIconKey,
+  AppStatus,
+  PortalApp,
+  UserRole,
+} from '../types/portal';
+import {
+  APP_COLOR_THEMES,
+  APP_ICON_OPTIONS,
+  AppSquircleBadge,
+  resolveAppColorTheme,
+  resolveAppShortName,
+} from './AppIcon';
 
 interface AppRegistryViewProps {
   apps: PortalApp[];
@@ -31,6 +43,7 @@ const ALL_ROLES: UserRole[] = ['admin', 'staff', 'finance', 'security'];
 const EMPTY_FORM: Omit<PortalApp, 'updatedAt'> = {
   appId: '',
   name: '',
+  shortName: '',
   description: '',
   url: 'https://',
   category: '教務行政',
@@ -39,6 +52,7 @@ const EMPTY_FORM: Omit<PortalApp, 'updatedAt'> = {
   status: 'active',
   allowedRoles: ['admin', 'staff'],
   icon: 'layers',
+  colorTheme: 'forest',
   order: 10,
 };
 
@@ -86,6 +100,7 @@ export function AppRegistryView({
     setFormState({
       appId: app.appId,
       name: app.name,
+      shortName: app.shortName ?? '',
       description: app.description,
       url: app.url,
       category: app.category,
@@ -94,6 +109,8 @@ export function AppRegistryView({
       status: app.status,
       allowedRoles: [...app.allowedRoles],
       icon: app.icon,
+      colorTheme: resolveAppColorTheme(app),
+      iconUrl: app.iconUrl,
       order: app.order,
     });
     setFormError(null);
@@ -150,6 +167,8 @@ export function AppRegistryView({
         ...formState,
         appId: cleanedAppId,
         name: cleanedName,
+        shortName: formState.shortName?.trim() || undefined,
+        colorTheme: formState.colorTheme,
         url: cleanedUrl,
         firebaseProjectId: cleanedProjectId || cleanedAppId,
         description: formState.description.trim(),
@@ -283,7 +302,7 @@ export function AppRegistryView({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg transition-colors whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>註冊新系統</span>
@@ -296,15 +315,13 @@ export function AppRegistryView({
         {sortedApps.map((app) => (
           <article
             key={app.appId}
-            className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+            className="bg-white border border-[#E5E1D8] rounded-xl p-4 space-y-3"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                  <AppIcon icon={app.icon} className="w-4 h-4" />
-                </div>
+                <AppSquircleBadge app={app} size="sm" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{app.name}</p>
+                  <p className="text-sm font-semibold text-[#1F2421] truncate">{app.name}</p>
                   <p className="text-xs text-slate-500 mt-0.5 truncate">
                     <span className="font-mono">{app.appId}</span> · {app.category}
                   </p>
@@ -397,9 +414,7 @@ export function AppRegistryView({
                   </td>
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-3 min-w-[220px]">
-                      <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                        <AppIcon icon={app.icon} className="w-4 h-4" />
-                      </div>
+                      <AppSquircleBadge app={app} size="sm" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-slate-900 truncate">{app.name}</span>
@@ -554,18 +569,60 @@ export function AppRegistryView({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  系統顯示名稱
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formState.name}
-                  onChange={(e) => setFormState({ ...formState, name: e.target.value })}
-                  placeholder="例如：校園報修管理系統"
-                  className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+              {/* 啟動器即時識別預覽 */}
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF8F4] border border-[#E5E1D8]">
+                <AppSquircleBadge
+                  app={{
+                    appId: formState.appId || 'preview',
+                    icon: formState.icon,
+                    colorTheme: formState.colorTheme,
+                    iconUrl: formState.iconUrl,
+                    name: formState.name || '系統名稱',
+                  }}
+                  size="lg"
                 />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-[11px] font-medium text-[#74807A]">
+                    啟動器圖示與文字預覽
+                  </p>
+                  <p className="text-sm font-semibold text-[#1F2421] truncate">
+                    {resolveAppShortName({
+                      name: formState.name || '新校務系統',
+                      shortName: formState.shortName,
+                    })}
+                  </p>
+                  <p className="text-xs text-[#74807A] truncate">
+                    {formState.category || '教務行政'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    系統完整名稱
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formState.name}
+                    onChange={(e) => setFormState({ ...formState, name: e.target.value })}
+                    placeholder="例如：利澤國小校園報修系統"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    啟動器簡稱（4–8 字，提升識別度）
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.shortName ?? ''}
+                    onChange={(e) => setFormState({ ...formState, shortName: e.target.value })}
+                    placeholder="例如：校園報修系統"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
+                  />
+                </div>
               </div>
 
               <div>
@@ -578,7 +635,7 @@ export function AppRegistryView({
                   value={formState.url}
                   onChange={(e) => setFormState({ ...formState, url: e.target.value })}
                   placeholder="https://example.mihsia.workers.dev"
-                  className="w-full h-10 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                  className="w-full h-10 px-3 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                 />
               </div>
 
@@ -590,7 +647,7 @@ export function AppRegistryView({
                   <select
                     value={formState.category}
                     onChange={(e) => setFormState({ ...formState, category: e.target.value })}
-                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                   >
                     {DEFAULT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -612,7 +669,7 @@ export function AppRegistryView({
                         platform: e.target.value as PortalApp['platform'],
                       })
                     }
-                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                   >
                     <option value="Cloudflare Workers">Cloudflare Workers</option>
                     <option value="Firebase Hosting">Firebase Hosting</option>
@@ -630,7 +687,7 @@ export function AppRegistryView({
                     onChange={(e) =>
                       setFormState({ ...formState, status: e.target.value as AppStatus })
                     }
-                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                   >
                     <option value="active">正常運作</option>
                     <option value="maintenance">維護中</option>
@@ -649,7 +706,7 @@ export function AppRegistryView({
                     onChange={(e) =>
                       setFormState({ ...formState, icon: e.target.value as AppIconKey })
                     }
-                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                    className="w-full h-10 px-3 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                   >
                     {APP_ICON_OPTIONS.map((opt) => (
                       <option key={opt.key} value={opt.key}>
@@ -670,8 +727,42 @@ export function AppRegistryView({
                     onChange={(e) =>
                       setFormState({ ...formState, order: Number(e.target.value) || 1 })
                     }
-                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                    className="w-full h-10 px-3 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                   />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-medium text-slate-700 mb-2">
+                  圖示品牌配色（區分不同業務系統）
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {APP_COLOR_THEMES.map((theme) => {
+                    const selected = (formState.colorTheme || 'forest') === theme.key;
+                    return (
+                      <button
+                        key={theme.key}
+                        type="button"
+                        onClick={() =>
+                          setFormState({ ...formState, colorTheme: theme.key as AppColorTheme })
+                        }
+                        title={theme.label}
+                        aria-label={theme.label}
+                        aria-pressed={selected}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs border transition-all ${
+                          selected
+                            ? 'border-[#1F5F52] bg-[#E9F2EF] text-[#174B3E] font-semibold'
+                            : 'border-[#E5E1D8] bg-white text-[#5B6660] hover:border-[#CFC9BC]'
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-black/10"
+                          style={{ background: theme.swatch }}
+                        />
+                        <span>{theme.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -687,7 +778,7 @@ export function AppRegistryView({
                         key={role}
                         className={`flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
                           checked
-                            ? 'border-blue-700 bg-blue-50/70 text-blue-900'
+                            ? 'border-[#1F5F52] bg-[#E9F2EF] text-[#174B3E]'
                             : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                         }`}
                       >
@@ -695,7 +786,7 @@ export function AppRegistryView({
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleRole(role)}
-                          className="rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+                          className="rounded border-slate-300 text-[#1F5F52] focus:ring-[#1F5F52]"
                         />
                         <span>{ROLE_LABELS[role]}</span>
                       </label>
@@ -713,7 +804,7 @@ export function AppRegistryView({
                   value={formState.description}
                   onChange={(e) => setFormState({ ...formState, description: e.target.value })}
                   placeholder="簡述系統功能，方便使用者快速辨識用途。"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:border-blue-700"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1F5F52]"
                 />
               </div>
 
@@ -727,7 +818,7 @@ export function AppRegistryView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg transition-colors"
                 >
                   {editingOriginalId ? '儲存變更' : '完成註冊'}
                 </button>

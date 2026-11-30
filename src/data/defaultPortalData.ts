@@ -42,6 +42,9 @@ export const MANUAL_CHAPTER_LABELS: Record<ManualArticle['chapter'], string> = {
   pwa: 'PWA 行動安裝',
 };
 
+export const PORTAL_VERSION = 'v1.1.0';
+export const PORTAL_UPDATED_DATE = '2026-11-30';
+
 export const DEFAULT_SDK_CONFIG: LtpsSdkConfig = {
   hubUrl: 'https://ltps-account-hub.mihsia.workers.dev',
   portalAppId: 'portal',
@@ -53,7 +56,8 @@ export const DEFAULT_SDK_CONFIG: LtpsSdkConfig = {
 export const DEFAULT_APPS: PortalApp[] = [
   {
     appId: 'ltps-account-hub',
-    name: '帳號與權限中心',
+    name: '利澤國小校級帳號管理中心',
+    shortName: '帳號管理中心',
     description:
       '管理跨系統單一登入（SSO）、註冊應用程式代碼（appId）、對應 Firebase 專案與使用者角色權限。',
     url: 'https://ltps-account-hub.mihsia.workers.dev',
@@ -63,12 +67,14 @@ export const DEFAULT_APPS: PortalApp[] = [
     status: 'active',
     allowedRoles: ['admin'],
     icon: 'shield',
+    colorTheme: 'forest',
     order: 1,
-    updatedAt: '2026-11-29',
+    updatedAt: '2026-11-30',
   },
   {
     appId: 'patrol',
     name: '利澤國小教學巡堂系統',
+    shortName: '校園教學巡堂',
     description:
       '課表管理、日常巡堂紀錄、缺曠與校園事件通報。',
     url: 'https://campus-patrol.mihsia.workers.dev',
@@ -78,12 +84,14 @@ export const DEFAULT_APPS: PortalApp[] = [
     status: 'active',
     allowedRoles: ['admin', 'staff', 'security'],
     icon: 'clipboard',
+    colorTheme: 'teal',
     order: 2,
-    updatedAt: '2026-11-29',
+    updatedAt: '2026-11-30',
   },
   {
     appId: 'finance',
     name: '利澤國小基金預算管理系統',
+    shortName: '基金預算系統',
     description:
       '年度校務基本資料、歲入歲出、預算書表與議會報表填報系統。',
     url: 'https://ltps-finance-budget.web.app',
@@ -93,12 +101,14 @@ export const DEFAULT_APPS: PortalApp[] = [
     status: 'active',
     allowedRoles: ['admin', 'finance'],
     icon: 'wallet',
+    colorTheme: 'amber',
     order: 3,
-    updatedAt: '2026-11-29',
+    updatedAt: '2026-11-30',
   },
   {
     appId: 'board',
     name: '校長儀表板',
+    shortName: '校長儀表板',
     description:
       '校務即時彙整統計儀表板（/board）。',
     url: 'https://ltps-finance-budget.web.app/board',
@@ -108,8 +118,9 @@ export const DEFAULT_APPS: PortalApp[] = [
     status: 'active',
     allowedRoles: ['admin', 'finance'],
     icon: 'bar-chart',
+    colorTheme: 'cobalt',
     order: 4,
-    updatedAt: '2026-11-29',
+    updatedAt: '2026-11-30',
   },
 ];
 

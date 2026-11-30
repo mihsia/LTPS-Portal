@@ -320,6 +320,7 @@ export function canUserAccessHubApp(
 export function mapHubAccountToPortalUser(
   account: HubAccountRecord,
   portalAppId: string,
+  photoURL?: string | null,
 ): PortalUserAccount {
   const isAdmin = isPortalAdminAccount(account, portalAppId);
   let role: UserRole = 'staff';
@@ -353,34 +354,51 @@ export function mapHubAccountToPortalUser(
     extraAppIds,
     lastLoginAt: account.updatedAt ? account.updatedAt.slice(0, 16).replace('T', ' ') : null,
     createdAt: account.createdAt ? account.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    photoURL: photoURL ?? null,
+    isSuperAdmin: Boolean(account.isSuperAdmin),
   };
 }
 
 const KNOWN_APP_DEFAULTS: Record<
   string,
-  { category: string; icon: AppIconKey; order: number; allowedRoles: UserRole[] }
+  {
+    shortName: string;
+    category: string;
+    icon: AppIconKey;
+    colorTheme: PortalApp['colorTheme'];
+    order: number;
+    allowedRoles: UserRole[];
+  }
 > = {
   'ltps-account-hub': {
+    shortName: '帳號管理中心',
     category: '系統與權限',
     icon: 'shield',
+    colorTheme: 'forest',
     order: 1,
     allowedRoles: ['admin'],
   },
   patrol: {
+    shortName: '校園教學巡堂',
     category: '校園安全',
     icon: 'clipboard',
+    colorTheme: 'teal',
     order: 2,
     allowedRoles: ['admin', 'staff', 'security'],
   },
   finance: {
+    shortName: '基金預算系統',
     category: '財務總務',
     icon: 'wallet',
+    colorTheme: 'amber',
     order: 3,
     allowedRoles: ['admin', 'finance'],
   },
   board: {
+    shortName: '校長儀表板',
     category: '校務決策',
     icon: 'bar-chart',
+    colorTheme: 'cobalt',
     order: 4,
     allowedRoles: ['admin', 'finance'],
   },
@@ -420,7 +438,8 @@ export function mergeHubAppsWithPortalMeta(
   const hubMeta = metaMap.get('ltps-account-hub');
   merged.push({
     appId: 'ltps-account-hub',
-    name: hubMeta?.name || '帳號與權限中心',
+    name: hubMeta?.name || '利澤國小校級帳號管理中心',
+    shortName: hubMeta?.shortName || '帳號管理中心',
     description:
       hubMeta?.description ||
       '管理全校教職員帳號、Google 單一登入、系統註冊表與雙層管理員權限。',
@@ -431,6 +450,8 @@ export function mergeHubAppsWithPortalMeta(
     status: hubMeta?.status || 'active',
     allowedRoles: hubMeta?.allowedRoles || ['admin'],
     icon: hubMeta?.icon || 'shield',
+    colorTheme: hubMeta?.colorTheme || 'forest',
+    iconUrl: hubMeta?.iconUrl,
     order: hubMeta?.order ?? 1,
     updatedAt: hubMeta?.updatedAt || new Date().toISOString().slice(0, 10),
   });
@@ -449,6 +470,7 @@ export function mergeHubAppsWithPortalMeta(
     merged.push({
       appId: hubApp.id,
       name: existing?.name || hubApp.name || hubApp.shortName || hubApp.id,
+      shortName: existing?.shortName || defaults?.shortName || hubApp.shortName,
       description:
         existing?.description || hubApp.description || `${hubApp.name} 校務應用系統`,
       url: resolvedUrl,
@@ -459,6 +481,8 @@ export function mergeHubAppsWithPortalMeta(
       status: existing?.status || 'active',
       allowedRoles: existing?.allowedRoles || defaults?.allowedRoles || ['admin', 'staff'],
       icon: existing?.icon || defaults?.icon || 'layers',
+      colorTheme: existing?.colorTheme || defaults?.colorTheme,
+      iconUrl: existing?.iconUrl,
       order: existing?.order ?? defaults?.order ?? idx + 10,
       updatedAt:
         hubApp.updatedAt?.slice(0, 10) ||

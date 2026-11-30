@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { ArrowUpRight, Loader2, LogOut, Menu, Plus, Search } from 'lucide-react';
+import { Loader2, LogOut, Menu, Search } from 'lucide-react';
 import { AccountControlView } from './components/AccountControlView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { AnnouncementsView } from './components/AnnouncementsView';
@@ -92,10 +92,10 @@ const ADMIN_ONLY_SECTIONS: PortalNavSection[] = [
 ];
 
 const SECTION_TITLES: Record<PortalNavSection, string> = {
-  launcher: '應用總覽',
+  launcher: '應用啟動器',
   manual: '操作手冊',
   dashboard: '管理總覽',
-  registry: '系統註冊表',
+  registry: '系統註冊表管理',
   accounts: '帳號權限控管',
   audit: '系統日誌',
   announcements: '公告管理',
@@ -451,13 +451,17 @@ export default function App() {
   const currentUser = useMemo<PortalUserAccount | null>(() => {
     if (isHubFirebaseConfigured) {
       if (!hubAccount || hubAccount.globalStatus !== 'active') return null;
-      return mapHubAccountToPortalUser(hubAccount, sdkConfig.portalAppId);
+      return mapHubAccountToPortalUser(
+        hubAccount,
+        sdkConfig.portalAppId,
+        hubUser?.photoURL ?? null
+      );
     }
     if (!sessionUid) return null;
     const found = accounts.find((a) => a.uid === sessionUid);
     if (!found || found.status !== 'active') return null;
     return found;
-  }, [accounts, sessionUid, hubAccount, sdkConfig.portalAppId]);
+  }, [accounts, sessionUid, hubAccount, hubUser, sdkConfig.portalAppId]);
 
   const appendAuditLog = useCallback(
     (params: {
@@ -816,10 +820,10 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 px-4 text-slate-600">
+      <div className="min-h-screen bg-[#F5F3EE] flex flex-col items-center justify-center gap-3 px-4 text-[#5B6660]">
         <BrandMark className="w-12 h-12 shadow-sm" />
-        <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
-          <Loader2 className="w-4 h-4 animate-spin text-blue-700" aria-hidden="true" />
+        <div className="inline-flex items-center gap-2 text-sm font-medium text-[#1F2421]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#1F5F52]" aria-hidden="true" />
           <span>正在驗證 Account Hub 單一登入與校務權限...</span>
         </div>
       </div>
@@ -840,76 +844,119 @@ export default function App() {
     );
   }
 
-  // Standard User Shell: Minimal distraction-free top-bar portal (no admin sidebar or controls)
+  const userInitial = (currentUser.name || currentUser.email || 'U').trim().charAt(0).toUpperCase();
+  const userBadgeText = currentUser.isSuperAdmin
+    ? '校級超管'
+    : isAdmin
+      ? '管理員'
+      : currentUser.department || ROLE_LABELS[currentUser.role];
+  const userBadgeClass = currentUser.isSuperAdmin
+    ? 'bg-[#F3EEFD] text-[#6D28D9]'
+    : isAdmin
+      ? 'bg-[#E9F2EF] text-[#174B3E]'
+      : 'bg-[#EFECE4] text-[#5B6660]';
+
+  const renderTopbarRight = () => (
+    <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => setPaletteOpen(true)}
+        aria-label="開啟快速啟動"
+        className="inline-flex h-9 items-center gap-2 px-3 text-xs font-medium text-[#4A5550] bg-[#FAF8F4] hover:bg-[#EFECE4] border border-[#E5E1D8] rounded-xl transition-colors whitespace-nowrap shrink-0"
+      >
+        <Search className="w-3.5 h-3.5 text-[#74807A]" aria-hidden="true" />
+        <span className="hidden sm:inline">快速啟動</span>
+        <kbd className="hidden md:inline font-mono text-[11px] text-[#8E9893] bg-white px-1.5 py-0.5 rounded border border-[#E5E1D8]">
+          ⌘K
+        </kbd>
+      </button>
+
+      <div
+        title={`${currentUser.name}（${currentUser.email}）`}
+        className="flex items-center gap-2 py-1 pl-1.5 pr-2.5 rounded-full bg-[#FAF8F4] border border-[#E8E4DA] max-w-[220px] sm:max-w-none"
+      >
+        <span className="w-7 h-7 rounded-full bg-[#1F5F52] text-white text-xs font-bold inline-flex items-center justify-center shrink-0 overflow-hidden">
+          {currentUser.photoURL ? (
+            <img
+              src={currentUser.photoURL}
+              alt={currentUser.name}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            userInitial
+          )}
+        </span>
+        <span className="hidden sm:inline text-xs font-semibold text-[#1F2421] truncate max-w-[110px]">
+          {currentUser.name}
+        </span>
+        <span
+          className={`hidden md:inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${userBadgeClass}`}
+        >
+          {userBadgeText}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleSignOut}
+        className="inline-flex h-9 items-center gap-1.5 px-3 sm:px-3.5 text-xs font-semibold text-[#1F2421] bg-white hover:bg-[#FAF8F4] border border-[#E5E1D8] rounded-xl transition-colors whitespace-nowrap shrink-0"
+      >
+        <LogOut className="w-3.5 h-3.5 text-[#5B6660] sm:hidden" aria-hidden="true" />
+        <span>登出</span>
+      </button>
+    </div>
+  );
+
+  // Standard User Shell: Minimal distraction-free App Launcher with consistent Topbar
   if (!isAdmin) {
     const effectiveSection = activeSection === 'manual' ? 'manual' : 'launcher';
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200">
-          <div className="h-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+      <div className="min-h-screen bg-[#F5F3EE] text-[#1F2421] flex flex-col">
+        <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-[#E5E1D8]">
+          <div className="h-full max-w-[1200px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
             <button
               type="button"
               onClick={() => safeSelectSection('launcher')}
-              className="flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+              className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[#1F2421] whitespace-nowrap shrink-0"
             >
-              <BrandMark className="w-7 h-7 shrink-0" />
+              <BrandMark className="w-9 h-9 shrink-0 shadow-xs" />
               <span>LTPS 系統入口</span>
             </button>
 
             <nav
               aria-label="使用者導覽"
-              className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+              className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[#FAF8F4] border border-[#E8E4DA]"
             >
               <button
                 type="button"
                 onClick={() => safeSelectSection('launcher')}
-                className={`whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                   effectiveSection === 'launcher'
-                    ? 'text-slate-900 font-semibold'
-                    : 'hover:text-slate-900'
+                    ? 'bg-white text-[#174B3E] shadow-xs'
+                    : 'text-[#5B6660] hover:text-[#1F2421]'
                 }`}
               >
-                應用總覽
+                應用啟動器
               </button>
               <button
                 type="button"
                 onClick={() => safeSelectSection('manual')}
-                className={`whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
                   effectiveSection === 'manual'
-                    ? 'text-slate-900 font-semibold'
-                    : 'hover:text-slate-900'
+                    ? 'bg-white text-[#174B3E] shadow-xs'
+                    : 'text-[#5B6660] hover:text-[#1F2421]'
                 }`}
               >
                 操作手冊
               </button>
-              <a
-                href={sdkConfig.hubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 hover:text-slate-900 transition-colors"
-              >
-                <span>帳號中心</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
             </nav>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap">
-                {currentUser.name} · {currentUser.department}
-              </span>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isHubFirebaseConfigured ? '登出' : '切換／登出'}</span>
-              </button>
-            </div>
+            {renderTopbarRight()}
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8 space-y-6">
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8 space-y-5">
           {effectiveSection === 'launcher' ? (
             <>
               <AppLauncherView
@@ -924,7 +971,7 @@ export default function App() {
                 onOpenRegistry={() => safeSelectSection('launcher')}
                 onNotify={setToastMessage}
               />
-              <div className="pt-2 flex justify-start">
+              <div className="flex justify-center sm:justify-start">
                 <PWAInstallButton
                   variant="inline"
                   onInstalled={() => setToastMessage('已安裝 LTPS 系統入口應用程式')}
@@ -966,7 +1013,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 lg:bottom-5 right-4 z-50 px-4 py-2.5 text-xs font-medium text-white bg-slate-900 rounded-lg shadow-lg"
+            className="fixed bottom-20 lg:bottom-5 right-4 z-50 px-4 py-2.5 text-xs font-medium text-white bg-[#1F2421] rounded-xl shadow-lg"
           >
             {toastMessage}
           </div>
@@ -975,75 +1022,58 @@ export default function App() {
     );
   }
 
-  // Administrator Shell: Full workspace sidebar separating Personal Launcher & Management Console
+  // Administrator Shell: Full-width Topbar + Clean Left Sidebar + Main Content (aligned with ltps-account-hub)
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={safeSelectSection}
-        currentUser={currentUser}
-        accounts={accounts}
-        onSwitchAccount={handleSwitchAccount}
-        onSignOut={handleSignOut}
-        appCount={authorizedApps.length}
-        activeNoticeCount={activeNoticeCount}
-        auditCount={auditLogs.length}
-        mobileOpen={mobileNavOpen}
-        onCloseMobile={() => setMobileNavOpen(false)}
-        onPwaInstalled={() => setToastMessage('已安裝 LTPS 系統入口應用程式')}
-        isSsoLive={isHubFirebaseConfigured}
-        portalCloudSynced={portalCloudStatus.connected}
-      />
+    <div className="min-h-screen bg-[#F5F3EE] text-[#1F2421] flex flex-col">
+      <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-[#E5E1D8] px-4 sm:px-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="開啟導覽選單"
+            className="lg:hidden min-h-[38px] min-w-[38px] -ml-1 flex items-center justify-center text-[#4A5550] bg-[#FAF8F4] border border-[#E5E1D8] hover:text-[#1F2421] rounded-xl"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-[52px] lg:h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="開啟導覽選單"
-              className="lg:hidden min-h-[40px] min-w-[40px] -ml-2 flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-lg"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+          <button
+            type="button"
+            onClick={() => safeSelectSection('launcher')}
+            className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[#1F2421] whitespace-nowrap shrink-0"
+          >
+            <BrandMark className="w-9 h-9 shrink-0 shadow-xs" />
+            <span>LTPS 系統入口</span>
+          </button>
 
-            <nav aria-label="目前位置" className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 whitespace-nowrap hidden sm:inline">
-                LTPS 入口
-              </span>
-              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
-                /
-              </span>
-              <span className="font-semibold text-slate-900 truncate">
-                {SECTION_TITLES[activeSection]}
-              </span>
-            </nav>
-          </div>
+          <span className="hidden md:inline text-[#D8D2C5]" aria-hidden="true">
+            /
+          </span>
+          <span className="hidden md:inline text-sm font-medium text-[#5B6660] truncate">
+            {SECTION_TITLES[activeSection]}
+          </span>
+        </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="開啟快速搜尋"
-              className="inline-flex min-h-[38px] items-center gap-2 px-3 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">快速啟動</span>
-              <kbd className="hidden md:inline font-mono text-[11px] text-slate-400">⌘K</kbd>
-            </button>
+        {renderTopbarRight()}
+      </header>
 
-            <button
-              type="button"
-              onClick={handleQuickRegisterClick}
-              className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>註冊新系統</span>
-            </button>
-          </div>
-        </header>
+      <div className="flex-1 flex min-w-0">
+        <Sidebar
+          activeSection={activeSection}
+          onSelectSection={safeSelectSection}
+          currentUser={currentUser}
+          accounts={accounts}
+          onSwitchAccount={handleSwitchAccount}
+          appCount={authorizedApps.length}
+          activeNoticeCount={activeNoticeCount}
+          auditCount={auditLogs.length}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          onPwaInstalled={() => setToastMessage('已安裝 LTPS 系統入口應用程式')}
+          isSsoLive={isHubFirebaseConfigured}
+          portalCloudSynced={portalCloudStatus.connected}
+        />
 
-        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-8">
+        <main className="flex-1 min-w-0 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-7">
           {activeSection === 'launcher' && (
             <AppLauncherView
               apps={authorizedApps}

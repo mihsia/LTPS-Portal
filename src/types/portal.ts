@@ -16,6 +16,18 @@ export type AppIconKey =
   | 'wrench'
   | 'bar-chart';
 
+export type AppColorTheme =
+  | 'forest'
+  | 'teal'
+  | 'amber'
+  | 'cobalt'
+  | 'indigo'
+  | 'emerald'
+  | 'orange'
+  | 'rose'
+  | 'plum'
+  | 'slate';
+
 export type PortalNavSection =
   | 'launcher'
   | 'manual'
@@ -29,6 +41,7 @@ export type PortalNavSection =
 export interface PortalApp {
   appId: string;
   name: string;
+  shortName?: string;
   description: string;
   url: string;
   category: string;
@@ -37,6 +50,8 @@ export interface PortalApp {
   status: AppStatus;
   allowedRoles: UserRole[];
   icon: AppIconKey;
+  colorTheme?: AppColorTheme;
+  iconUrl?: string;
   order: number;
   updatedAt: string;
 }
@@ -51,6 +66,8 @@ export interface PortalUserAccount {
   extraAppIds: string[];
   lastLoginAt: string | null;
   createdAt: string;
+  photoURL?: string | null;
+  isSuperAdmin?: boolean;
 }
 
 export type AuditLogCategory = 'auth' | 'app' | 'account' | 'announcement' | 'sso';

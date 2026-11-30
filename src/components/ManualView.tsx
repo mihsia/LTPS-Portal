@@ -123,7 +123,7 @@ export function ManualView({
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>新增條目</span>
@@ -357,7 +357,7 @@ export function ManualView({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg"
                 >
                   儲存條目
                 </button>

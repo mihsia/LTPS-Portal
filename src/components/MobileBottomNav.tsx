@@ -36,15 +36,15 @@ export function MobileBottomNav({
         { id: 'menu', label: '更多', icon: Menu },
       ]
     : [
-        { id: 'launcher', label: '應用總覽', icon: LayoutGrid },
+        { id: 'launcher', label: '應用啟動器', icon: LayoutGrid },
         { id: 'manual', label: '操作手冊', icon: BookOpen },
-        { id: 'logout', label: '切換／登出', icon: LogOut },
+        { id: 'logout', label: '登出', icon: LogOut },
       ];
 
   return (
     <nav
       aria-label="行動版底部導覽"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5E1D8] pb-[env(safe-area-inset-bottom)]"
     >
       <div
         className={`grid h-14 items-center ${
@@ -70,7 +70,7 @@ export function MobileBottomNav({
               }}
               aria-current={isActive ? 'page' : undefined}
               className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+                isActive ? 'text-[#1F5F52] font-semibold' : 'text-[#74807A] hover:text-[#1F2421]'
               }`}
             >
               <Icon className="w-5 h-5" aria-hidden="true" />

@@ -120,21 +120,21 @@ export function LoginGateView({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center px-4 py-10 sm:px-6">
+    <div className="min-h-screen bg-[#F5F3EE] flex flex-col justify-center px-4 py-10 sm:px-6">
       <div className="w-full max-w-md mx-auto space-y-6">
         <div className="space-y-2.5 text-center">
           <div className="mx-auto flex justify-center">
             <BrandMark className="w-14 h-14 shadow-sm" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[#1F2421]">
             LTPS 系統入口
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-[#5B6660]">
             透過利澤國小帳號中心完成單一登入後，即可存取您的授權校務系統。
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs">
+        <div className="bg-white border border-[#E5E1D8] rounded-2xl p-6 space-y-5 shadow-xs">
           {activeError && (
             <div
               role="alert"
@@ -152,23 +152,23 @@ export function LoginGateView({
                   type="button"
                   disabled={submitting || Boolean(pendingGoogleCred)}
                   onClick={handleGoogleSignIn}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-60 rounded-xl transition-colors shadow-xs"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-[#1F2421] bg-white hover:bg-[#FAF8F4] border border-[#D8D2C5] disabled:opacity-60 rounded-xl transition-colors shadow-xs"
                 >
                   {submitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-700" aria-hidden="true" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#1F5F52]" aria-hidden="true" />
                   ) : (
                     <GoogleLogoIcon />
                   )}
                   <span>{submitting ? '驗證中...' : '使用 Google 帳號單一登入'}</span>
                 </button>
 
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[11px] text-slate-500">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[11px] text-[#5B6660]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E9F2EF] text-[#174B3E] border border-[#CBE0D9]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1F5F52]" />
                     Account Hub：{FIREBASE_ENV_STATUS.hubProjectId}
                   </span>
                   {FIREBASE_ENV_STATUS.portalConfigured && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF8F4] text-[#4A5550] border border-[#E5E1D8]">
                       Portal：{FIREBASE_ENV_STATUS.portalProjectId}
                     </span>
                   )}
@@ -223,7 +223,7 @@ export function LoginGateView({
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="flex-1 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-xl transition-colors"
+                      className="flex-1 min-h-[42px] px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] disabled:opacity-60 rounded-xl transition-colors"
                     >
                       {pendingGoogleCred ? '驗證並連結 Google' : '以密碼登入'}
                     </button>
@@ -303,7 +303,7 @@ export function LoginGateView({
               <button
                 type="button"
                 onClick={handleLocalSignIn}
-                className="w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-xl transition-colors"
+                className="w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-xl transition-colors"
               >
                 以此測試帳號進入
               </button>

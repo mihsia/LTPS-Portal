@@ -177,7 +177,7 @@ export function AccountControlView({
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap self-start sm:self-auto"
+          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg transition-colors whitespace-nowrap self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>新增帳號</span>
@@ -635,7 +635,7 @@ export function AccountControlView({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1F5F52] hover:bg-[#174B3E] rounded-lg"
                 >
                   {editingUid ? '儲存變更' : '建立帳號'}
                 </button>

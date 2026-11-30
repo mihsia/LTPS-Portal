@@ -6,11 +6,14 @@ import {
   KeyRound,
   LayoutGrid,
   ListChecks,
-  LogOut,
   Users,
   X,
 } from 'lucide-react';
-import { ROLE_LABELS } from '../data/defaultPortalData';
+import {
+  PORTAL_UPDATED_DATE,
+  PORTAL_VERSION,
+  ROLE_LABELS,
+} from '../data/defaultPortalData';
 import { PortalNavSection, PortalUserAccount } from '../types/portal';
 import { BrandMark } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -21,7 +24,6 @@ interface SidebarProps {
   currentUser: PortalUserAccount;
   accounts: PortalUserAccount[];
   onSwitchAccount: (uid: string) => void;
-  onSignOut: () => void;
   appCount: number;
   activeNoticeCount: number;
   auditCount: number;
@@ -32,26 +34,74 @@ interface SidebarProps {
   portalCloudSynced?: boolean;
 }
 
-const WORKSPACE_ITEMS: {
+interface NavItemDef {
   id: PortalNavSection;
   label: string;
   icon: typeof LayoutGrid;
-}[] = [
-  { id: 'launcher', label: '應用總覽', icon: LayoutGrid },
-  { id: 'manual', label: '操作手冊', icon: BookOpen },
+  softBg: string;
+  softText: string;
+}
+
+const WORKSPACE_ITEMS: NavItemDef[] = [
+  {
+    id: 'launcher',
+    label: '應用啟動器',
+    icon: LayoutGrid,
+    softBg: 'bg-[#E9F2EF]',
+    softText: 'text-[#1F5F52]',
+  },
+  {
+    id: 'manual',
+    label: '操作手冊',
+    icon: BookOpen,
+    softBg: 'bg-[#EEF2F6]',
+    softText: 'text-[#3F5368]',
+  },
 ];
 
-const ADMIN_ITEMS: {
-  id: PortalNavSection;
-  label: string;
-  icon: typeof LayoutGrid;
-}[] = [
-  { id: 'dashboard', label: '管理總覽', icon: Activity },
-  { id: 'registry', label: '系統註冊表', icon: ListChecks },
-  { id: 'accounts', label: '帳號權限控管', icon: Users },
-  { id: 'audit', label: '系統日誌', icon: History },
-  { id: 'announcements', label: '公告管理', icon: Bell },
-  { id: 'integration', label: 'SSO 串接設定', icon: KeyRound },
+const ADMIN_ITEMS: NavItemDef[] = [
+  {
+    id: 'dashboard',
+    label: '管理總覽',
+    icon: Activity,
+    softBg: 'bg-[#E9F2EF]',
+    softText: 'text-[#1F5F52]',
+  },
+  {
+    id: 'registry',
+    label: '系統註冊表管理',
+    icon: ListChecks,
+    softBg: 'bg-[#F3EEFD]',
+    softText: 'text-[#6D28D9]',
+  },
+  {
+    id: 'accounts',
+    label: '帳號權限控管',
+    icon: Users,
+    softBg: 'bg-[#EAF3FF]',
+    softText: 'text-[#1D4ED8]',
+  },
+  {
+    id: 'announcements',
+    label: '公告管理',
+    icon: Bell,
+    softBg: 'bg-[#FEF3E6]',
+    softText: 'text-[#B45309]',
+  },
+  {
+    id: 'audit',
+    label: '系統日誌',
+    icon: History,
+    softBg: 'bg-[#FDEEEF]',
+    softText: 'text-[#B91C1C]',
+  },
+  {
+    id: 'integration',
+    label: 'SSO 串接設定',
+    icon: KeyRound,
+    softBg: 'bg-[#EFECE4]',
+    softText: 'text-[#4B5550]',
+  },
 ];
 
 export function Sidebar({
@@ -60,7 +110,6 @@ export function Sidebar({
   currentUser,
   accounts,
   onSwitchAccount,
-  onSignOut,
   appCount,
   activeNoticeCount,
   auditCount,
@@ -72,11 +121,7 @@ export function Sidebar({
 }: SidebarProps) {
   const activeAccounts = accounts.filter((a) => a.status === 'active');
 
-  const renderNavButton = (item: {
-    id: PortalNavSection;
-    label: string;
-    icon: typeof LayoutGrid;
-  }) => {
+  const renderNavButton = (item: NavItemDef) => {
     const Icon = item.icon;
     const isActive = activeSection === item.id;
     const count =
@@ -97,20 +142,28 @@ export function Sidebar({
           onCloseMobile();
         }}
         aria-current={isActive ? 'page' : undefined}
-        className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-150 whitespace-nowrap ${
+        className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 text-[13.5px] rounded-xl transition-colors duration-150 whitespace-nowrap ${
           isActive
-            ? 'bg-slate-900 text-white'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            ? 'bg-[#E9F2EF] text-[#174B3E] font-semibold'
+            : 'text-[#4A5550] font-medium hover:bg-[#FAF8F4] hover:text-[#1F2421]'
         }`}
       >
         <span className="flex items-center gap-2.5 min-w-0">
-          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+              isActive
+                ? 'bg-[#1F5F52] text-white'
+                : `${item.softBg} ${item.softText}`
+            }`}
+          >
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </span>
           <span className="truncate">{item.label}</span>
         </span>
         {count !== null && (
           <span
             className={`font-mono text-xs tabular-nums ${
-              isActive ? 'text-slate-300' : 'text-slate-400'
+              isActive ? 'text-[#1F5F52]' : 'text-[#8E9893]'
             }`}
           >
             {count}
@@ -120,25 +173,25 @@ export function Sidebar({
     );
   };
 
+  const statusTooltip = isSsoLive
+    ? portalCloudSynced
+      ? 'Account Hub SSO 已連線 · ltps-portal Firestore 雲端同步中'
+      : 'Account Hub SSO 已連線 · 入口資料暫存本機'
+    : '本機離線測試模式';
+
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white border-r border-slate-200">
-      <div className="flex h-14 items-center justify-between px-4 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => {
-            onSelectSection('launcher');
-            onCloseMobile();
-          }}
-          className="flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 text-left rounded"
-        >
-          <BrandMark className="w-7 h-7 shrink-0" />
+    <div className="flex h-full flex-col bg-white border-r border-[#E5E1D8]">
+      {/* 行動版抽屜頂部標題（桌面版已由全寬 Topbar 顯示品牌） */}
+      <div className="flex lg:hidden h-[60px] items-center justify-between px-4 border-b border-[#E5E1D8]">
+        <div className="flex items-center gap-2.5 text-sm font-bold text-[#1F2421]">
+          <BrandMark className="w-8 h-8 shrink-0" />
           <span>LTPS 系統入口</span>
-        </button>
+        </div>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="關閉導覽選單"
-          className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-lg"
+          className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[#5B6660] hover:text-[#1F2421] rounded-lg"
         >
           <X className="w-5 h-5" />
         </button>
@@ -146,75 +199,64 @@ export function Sidebar({
 
       <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="主要導覽">
         <div className="space-y-1">
-          <p className="px-3 pb-1 text-xs font-medium text-slate-400">個人入口</p>
+          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-[#8E9893]">
+            個人入口
+          </p>
           {WORKSPACE_ITEMS.map(renderNavButton)}
         </div>
 
         <div className="space-y-1">
-          <p className="px-3 pb-1 text-xs font-medium text-slate-400">管理控制台</p>
+          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-[#8E9893]">
+            系統與管理
+          </p>
           {ADMIN_ITEMS.map(renderNavButton)}
         </div>
       </nav>
 
-      <div className="p-4 border-t border-slate-200 space-y-3">
+      {/* 極簡左下角（比照 ltps-account-hub：帳號與登出已移至右上角） */}
+      <div className="px-3.5 py-3 border-t border-[#ECE8DF] space-y-2.5">
         <PWAInstallButton variant="sidebar" onInstalled={onPwaInstalled} />
 
-        <div className="pt-2 border-t border-slate-100 space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 truncate">{currentUser.name}</p>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
-                {currentUser.department} · {ROLE_LABELS[currentUser.role]}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
+        {!isSsoLive && (
+          <div>
+            <label htmlFor="quick-account-switch" className="block text-[11px] text-[#8E9893] mb-1">
+              離線測試身分預覽
+            </label>
+            <select
+              id="quick-account-switch"
+              value={currentUser.uid}
+              onChange={(e) => {
+                onSwitchAccount(e.target.value);
                 onCloseMobile();
-                onSignOut();
               }}
-              aria-label="登出帳號"
-              title="登出"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+              className="w-full h-8 px-2 text-xs font-medium text-[#1F2421] bg-[#FAF8F4] border border-[#E5E1D8] rounded-lg focus:border-[#1F5F52] focus:bg-white transition-colors"
             >
-              <LogOut className="w-4 h-4" />
-            </button>
+              {activeAccounts.map((acc) => (
+                <option key={acc.uid} value={acc.uid}>
+                  {acc.name}（{ROLE_LABELS[acc.role]}）
+                </option>
+              ))}
+            </select>
           </div>
+        )}
 
-          {isSsoLive ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Account Hub SSO
-              </span>
-              {portalCloudSynced && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium">
-                  ltps-portal 雲端同步
-                </span>
-              )}
-            </div>
-          ) : (
-            <div>
-              <label htmlFor="quick-account-switch" className="block text-[11px] text-slate-400 mb-1">
-                管理員權限預覽（切換檢視）
-              </label>
-              <select
-                id="quick-account-switch"
-                value={currentUser.uid}
-                onChange={(e) => {
-                  onSwitchAccount(e.target.value);
-                  onCloseMobile();
-                }}
-                className="w-full h-9 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:border-blue-700 focus:bg-white transition-colors"
-              >
-                {activeAccounts.map((acc) => (
-                  <option key={acc.uid} value={acc.uid}>
-                    {acc.name}（{ROLE_LABELS[acc.role]}）
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+        <div
+          title={statusTooltip}
+          className="flex items-center justify-between gap-2 text-[11px] text-[#8E9893] pt-0.5"
+        >
+          <span className="truncate">
+            系統版本 {PORTAL_VERSION} · {PORTAL_UPDATED_DATE}
+          </span>
+          <span className="inline-flex items-center gap-1 shrink-0" aria-label={statusTooltip}>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isSsoLive ? 'bg-[#1F5F52]' : 'bg-amber-400'
+              }`}
+            />
+            {isSsoLive && portalCloudSynced && (
+              <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
+            )}
+          </span>
         </div>
       </div>
     </div>
@@ -222,18 +264,18 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen">
+      <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:sticky lg:top-[60px] lg:h-[calc(100vh-60px)]">
         {sidebarContent}
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40 transition-opacity"
+            className="fixed inset-0 bg-[#1F2421]/35 transition-opacity"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-72 max-w-[85vw] h-full shadow-xl">
+          <div className="relative z-10 w-68 max-w-[85vw] h-full shadow-xl">
             {sidebarContent}
           </div>
         </div>
