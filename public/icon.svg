@@ -1,12 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="ltps-icon-bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1E3A8A"/>
-      <stop offset="100%" stop-color="#2563EB"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="120" fill="url(#ltps-icon-bg)"/>
-  <path d="M128 384V224C128 153.308 185.308 96 256 96C326.692 96 384 153.308 384 224V384H320V224C320 188.654 291.346 160 256 160C220.654 160 192 188.654 192 224V384H128Z" fill="#FFFFFF"/>
-  <rect x="224" y="232" width="64" height="152" rx="22" fill="#93C5FD"/>
-  <circle cx="256" cy="188" r="24" fill="#FBBF24"/>
+  <rect width="512" height="512" rx="128" fill="#FAF7F0"/>
+  <rect x="12" y="12" width="488" height="488" rx="116" stroke="#DDD6C7" stroke-width="24"/>
+  <rect x="104" y="104" width="136" height="136" rx="40" fill="#1F5F52"/>
+  <rect x="272" y="104" width="136" height="136" rx="40" fill="#E59A23"/>
+  <rect x="104" y="272" width="136" height="136" rx="40" fill="#0F8B82"/>
+  <rect x="272" y="272" width="136" height="136" rx="40" fill="#2563EB"/>
 </svg>
