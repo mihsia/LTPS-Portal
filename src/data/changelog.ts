@@ -9,7 +9,7 @@ export interface ChangelogEntry {
   highlights: string[];
 }
 
-export const CURRENT_PORTAL_VERSION = 'v1.2.0';
+export const CURRENT_PORTAL_VERSION = 'v1.2.1';
 export const CURRENT_PORTAL_DATE = '2026-12-01';
 
 export const CHANGELOG_CATEGORY_LABELS: Record<ChangelogCategory, string> = {
@@ -20,6 +20,19 @@ export const CHANGELOG_CATEGORY_LABELS: Record<ChangelogCategory, string> = {
 };
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'v1.2.1',
+    date: '2026-12-01',
+    category: 'fix',
+    title: '啟用「舵內海天星盤」利澤靠海專屬品牌圖示，並徹底消除登入與載入頁方形陰影角',
+    summary:
+      '結合利澤靠海地域特色與校務導航意象，全面換裝「舵內海天星盤（2B）」專屬識別圖示，同時將 BrandMark 改以 HTML 圓角容器包覆並更新全套高解析度 PWA / Favicon 圖檔。',
+    highlights: [
+      '專屬品牌識別（舵內海天星盤）：保留八向圓頭船舵與正北暖金領航星，將太平洋海天波紋收進舵心圓盤，搭配暖米白底與子系統形成清晰母入口區隔。',
+      '徹底修正方形陰影四角：改由外層 <span> 容器承接 rounded-[25%]、overflow-hidden 與陰影樣式，解決部分瀏覽器在登入頁、載入頁對 <svg> 繪製方形陰影外框的問題。',
+      '全套圖檔與快取更新：以瀏覽器向量引擎重新產製 favicon-32x32、apple-touch-icon、pwa-192/512 與 maskable 安全區圖檔，並推進圖示快取版本至 ?v=4。',
+    ],
+  },
   {
     version: 'v1.2.0',
     date: '2026-12-01',
