@@ -93,15 +93,15 @@ const ADMIN_ONLY_SECTIONS: PortalNavSection[] = [
 ];
 
 const SECTION_TITLES: Record<PortalNavSection, string> = {
-  launcher: '應用啟動器',
+  launcher: '應用總覽',
   manual: '操作手冊',
   changelog: '版本日誌',
   dashboard: '管理總覽',
-  registry: '系統註冊表管理',
-  accounts: '帳號權限控管',
+  registry: '系統註冊',
+  accounts: '帳號權限',
   audit: '稽核日誌',
   announcements: '公告管理',
-  integration: 'SSO 串接設定',
+  integration: '串接設定',
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -944,7 +944,7 @@ export default function App() {
                     : 'text-[#5B6660] hover:text-[#1F2421]'
                 }`}
               >
-                應用啟動器
+                應用總覽
               </button>
               <button
                 type="button"

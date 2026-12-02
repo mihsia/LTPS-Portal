@@ -14,15 +14,15 @@ interface CommandPaletteModalProps {
 }
 
 const SECTION_SHORTCUTS: { id: PortalNavSection; label: string; adminOnly?: boolean }[] = [
-  { id: 'launcher', label: '應用啟動器' },
+  { id: 'launcher', label: '應用總覽' },
+  { id: 'dashboard', label: '管理總覽', adminOnly: true },
+  { id: 'registry', label: '系統註冊', adminOnly: true },
+  { id: 'accounts', label: '帳號權限', adminOnly: true },
+  { id: 'announcements', label: '公告管理', adminOnly: true },
+  { id: 'integration', label: '串接設定', adminOnly: true },
+  { id: 'audit', label: '稽核日誌', adminOnly: true },
   { id: 'manual', label: '操作手冊' },
   { id: 'changelog', label: '版本日誌' },
-  { id: 'dashboard', label: '管理總覽', adminOnly: true },
-  { id: 'registry', label: '系統註冊表管理', adminOnly: true },
-  { id: 'accounts', label: '帳號權限控管', adminOnly: true },
-  { id: 'announcements', label: '公告管理', adminOnly: true },
-  { id: 'audit', label: '稽核日誌', adminOnly: true },
-  { id: 'integration', label: 'SSO 串接設定', adminOnly: true },
 ];
 
 export function CommandPaletteModal({

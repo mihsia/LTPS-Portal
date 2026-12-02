@@ -43,72 +43,97 @@ interface NavItemDef {
   softText: string;
 }
 
-const WORKSPACE_ITEMS: NavItemDef[] = [
-  {
-    id: 'launcher',
-    label: '應用啟動器',
-    icon: LayoutGrid,
-    softBg: 'bg-[#E9F2EF]',
-    softText: 'text-[#1F5F52]',
-  },
-  {
-    id: 'manual',
-    label: '操作手冊',
-    icon: BookOpen,
-    softBg: 'bg-[#EEF2F6]',
-    softText: 'text-[#3F5368]',
-  },
-  {
-    id: 'changelog',
-    label: '版本日誌',
-    icon: History,
-    softBg: 'bg-[#EFECE4]',
-    softText: 'text-[#4B5550]',
-  },
-];
+interface NavGroupDef {
+  title: string;
+  items: NavItemDef[];
+}
 
-const ADMIN_ITEMS: NavItemDef[] = [
+/**
+ * 依模組功能劃分四大區塊，並統一所有選單名稱為 4 字全形中文以達成工整對齊。
+ */
+const SIDEBAR_GROUPS: NavGroupDef[] = [
   {
-    id: 'dashboard',
-    label: '管理總覽',
-    icon: Activity,
-    softBg: 'bg-[#E9F2EF]',
-    softText: 'text-[#1F5F52]',
+    title: '個人入口',
+    items: [
+      {
+        id: 'launcher',
+        label: '應用總覽',
+        icon: LayoutGrid,
+        softBg: 'bg-[#E9F2EF]',
+        softText: 'text-[#1F5F52]',
+      },
+    ],
   },
   {
-    id: 'registry',
-    label: '系統註冊表管理',
-    icon: ListChecks,
-    softBg: 'bg-[#F3EEFD]',
-    softText: 'text-[#6D28D9]',
+    title: '系統管理',
+    items: [
+      {
+        id: 'dashboard',
+        label: '管理總覽',
+        icon: Activity,
+        softBg: 'bg-[#E9F2EF]',
+        softText: 'text-[#1F5F52]',
+      },
+      {
+        id: 'registry',
+        label: '系統註冊',
+        icon: ListChecks,
+        softBg: 'bg-[#F3EEFD]',
+        softText: 'text-[#6D28D9]',
+      },
+      {
+        id: 'accounts',
+        label: '帳號權限',
+        icon: Users,
+        softBg: 'bg-[#EAF3FF]',
+        softText: 'text-[#1D4ED8]',
+      },
+      {
+        id: 'announcements',
+        label: '公告管理',
+        icon: Bell,
+        softBg: 'bg-[#FEF3E6]',
+        softText: 'text-[#B45309]',
+      },
+    ],
   },
   {
-    id: 'accounts',
-    label: '帳號權限控管',
-    icon: Users,
-    softBg: 'bg-[#EAF3FF]',
-    softText: 'text-[#1D4ED8]',
+    title: '安全稽核',
+    items: [
+      {
+        id: 'integration',
+        label: '串接設定',
+        icon: KeyRound,
+        softBg: 'bg-[#EFECE4]',
+        softText: 'text-[#4B5550]',
+      },
+      {
+        id: 'audit',
+        label: '稽核日誌',
+        icon: ClipboardList,
+        softBg: 'bg-[#FDEEEF]',
+        softText: 'text-[#B91C1C]',
+      },
+    ],
   },
   {
-    id: 'announcements',
-    label: '公告管理',
-    icon: Bell,
-    softBg: 'bg-[#FEF3E6]',
-    softText: 'text-[#B45309]',
-  },
-  {
-    id: 'audit',
-    label: '稽核日誌',
-    icon: ClipboardList,
-    softBg: 'bg-[#FDEEEF]',
-    softText: 'text-[#B91C1C]',
-  },
-  {
-    id: 'integration',
-    label: 'SSO 串接設定',
-    icon: KeyRound,
-    softBg: 'bg-[#EFECE4]',
-    softText: 'text-[#4B5550]',
+    title: '說明紀錄',
+    items: [
+      {
+        id: 'manual',
+        label: '操作手冊',
+        icon: BookOpen,
+        softBg: 'bg-[#EEF2F6]',
+        softText: 'text-[#3F5368]',
+      },
+      {
+        id: 'changelog',
+        label: '版本日誌',
+        icon: History,
+        softBg: 'bg-[#EFECE4]',
+        softText: 'text-[#4B5550]',
+      },
+    ],
   },
 ];
 
@@ -150,7 +175,7 @@ export function Sidebar({
           onCloseMobile();
         }}
         aria-current={isActive ? 'page' : undefined}
-        className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 text-[13.5px] rounded-xl transition-colors duration-150 whitespace-nowrap ${
+        className={`w-full min-h-[40px] flex items-center justify-between px-2.5 py-1.5 text-[13.5px] rounded-xl transition-colors duration-150 whitespace-nowrap ${
           isActive
             ? 'bg-[#E9F2EF] text-[#174B3E] font-semibold'
             : 'text-[#4A5550] font-medium hover:bg-[#FAF8F4] hover:text-[#1F2421]'
@@ -166,7 +191,7 @@ export function Sidebar({
           >
             <Icon className="w-4 h-4" aria-hidden="true" />
           </span>
-          <span className="truncate">{item.label}</span>
+          <span className="tracking-[0.04em]">{item.label}</span>
         </span>
         {count !== null && (
           <span
@@ -189,7 +214,7 @@ export function Sidebar({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white border-r border-[#E5E1D8]">
-      {/* 行動版抽屜頂部標題（桌面版已由全寬 Topbar 顯示品牌） */}
+      {/* 行動版抽屜頂部標題 */}
       <div className="flex lg:hidden h-[60px] items-center justify-between px-4 border-b border-[#E5E1D8]">
         <div className="flex items-center gap-2.5 text-sm font-bold text-[#1F2421]">
           <BrandMark className="w-8 h-8 shrink-0" />
@@ -205,23 +230,21 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="主要導覽">
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-[#8E9893]">
-            個人入口
-          </p>
-          {WORKSPACE_ITEMS.map(renderNavButton)}
-        </div>
-
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-[#8E9893]">
-            系統與管理
-          </p>
-          {ADMIN_ITEMS.map(renderNavButton)}
-        </div>
+      <nav className="flex-1 px-3 py-3.5 overflow-y-auto divide-y divide-[#F0ECE3]" aria-label="主要導覽">
+        {SIDEBAR_GROUPS.map((group, idx) => (
+          <div
+            key={group.title}
+            className={`space-y-1 ${idx === 0 ? 'pb-3' : 'py-3'}`}
+          >
+            <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-[#8E9893]">
+              {group.title}
+            </p>
+            {group.items.map(renderNavButton)}
+          </div>
+        ))}
       </nav>
 
-      {/* 極簡左下角（比照 ltps-account-hub：帳號與登出已移至右上角） */}
+      {/* 極簡左下角（版本號可點擊直達版本日誌） */}
       <div className="px-3.5 py-3 border-t border-[#ECE8DF] space-y-2.5">
         <PWAInstallButton variant="sidebar" onInstalled={onPwaInstalled} />
 
@@ -277,7 +300,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:sticky lg:top-[60px] lg:h-[calc(100vh-60px)]">
+      <aside className="hidden lg:block lg:w-56 lg:shrink-0 lg:sticky lg:top-[60px] lg:h-[calc(100vh-60px)]">
         {sidebarContent}
       </aside>
 
@@ -288,7 +311,7 @@ export function Sidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-68 max-w-[85vw] h-full shadow-xl">
+          <div className="relative z-10 w-64 max-w-[85vw] h-full shadow-xl">
             {sidebarContent}
           </div>
         </div>
