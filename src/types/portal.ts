@@ -31,6 +31,7 @@ export type AppColorTheme =
 export type PortalNavSection =
   | 'launcher'
   | 'manual'
+  | 'changelog'
   | 'dashboard'
   | 'registry'
   | 'accounts'

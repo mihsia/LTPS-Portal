@@ -42,8 +42,10 @@ export const MANUAL_CHAPTER_LABELS: Record<ManualArticle['chapter'], string> = {
   pwa: 'PWA 行動安裝',
 };
 
-export const PORTAL_VERSION = 'v1.1.0';
-export const PORTAL_UPDATED_DATE = '2026-11-30';
+import { CURRENT_PORTAL_DATE, CURRENT_PORTAL_VERSION } from './changelog';
+
+export const PORTAL_VERSION = CURRENT_PORTAL_VERSION;
+export const PORTAL_UPDATED_DATE = CURRENT_PORTAL_DATE;
 
 export const DEFAULT_SDK_CONFIG: LtpsSdkConfig = {
   hubUrl: 'https://ltps-account-hub.mihsia.workers.dev',

@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  History,
   LayoutGrid,
   LogOut,
   Menu,
@@ -36,8 +37,9 @@ export function MobileBottomNav({
         { id: 'menu', label: '更多', icon: Menu },
       ]
     : [
-        { id: 'launcher', label: '應用啟動器', icon: LayoutGrid },
-        { id: 'manual', label: '操作手冊', icon: BookOpen },
+        { id: 'launcher', label: '啟動器', icon: LayoutGrid },
+        { id: 'manual', label: '手冊', icon: BookOpen },
+        { id: 'changelog', label: '版本日誌', icon: History },
         { id: 'logout', label: '登出', icon: LogOut },
       ];
 
@@ -48,7 +50,7 @@ export function MobileBottomNav({
     >
       <div
         className={`grid h-14 items-center ${
-          items.length === 5 ? 'grid-cols-5' : 'grid-cols-3'
+          items.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
         }`}
       >
         {items.map((item) => {

@@ -2,6 +2,7 @@ import {
   Activity,
   Bell,
   BookOpen,
+  ClipboardList,
   History,
   KeyRound,
   LayoutGrid,
@@ -57,6 +58,13 @@ const WORKSPACE_ITEMS: NavItemDef[] = [
     softBg: 'bg-[#EEF2F6]',
     softText: 'text-[#3F5368]',
   },
+  {
+    id: 'changelog',
+    label: '版本日誌',
+    icon: History,
+    softBg: 'bg-[#EFECE4]',
+    softText: 'text-[#4B5550]',
+  },
 ];
 
 const ADMIN_ITEMS: NavItemDef[] = [
@@ -90,8 +98,8 @@ const ADMIN_ITEMS: NavItemDef[] = [
   },
   {
     id: 'audit',
-    label: '系統日誌',
-    icon: History,
+    label: '稽核日誌',
+    icon: ClipboardList,
     softBg: 'bg-[#FDEEEF]',
     softText: 'text-[#B91C1C]',
   },
@@ -240,9 +248,14 @@ export function Sidebar({
           </div>
         )}
 
-        <div
-          title={statusTooltip}
-          className="flex items-center justify-between gap-2 text-[11px] text-[#8E9893] pt-0.5"
+        <button
+          type="button"
+          onClick={() => {
+            onSelectSection('changelog');
+            onCloseMobile();
+          }}
+          title={`${statusTooltip}（點擊檢視版本日誌）`}
+          className="w-full flex items-center justify-between gap-2 text-[11px] text-[#8E9893] hover:text-[#1F5F52] pt-0.5 transition-colors text-left"
         >
           <span className="truncate">
             系統版本 {PORTAL_VERSION} · {PORTAL_UPDATED_DATE}
@@ -257,7 +270,7 @@ export function Sidebar({
               <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
             )}
           </span>
-        </div>
+        </button>
       </div>
     </div>
   );

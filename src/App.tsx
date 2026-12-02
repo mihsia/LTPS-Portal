@@ -9,6 +9,7 @@ import { AppLauncherView } from './components/AppLauncherView';
 import { AppRegistryView } from './components/AppRegistryView';
 import { AuditLogView } from './components/AuditLogView';
 import { BrandMark } from './components/BrandMark';
+import { ChangelogView } from './components/ChangelogView';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { LoginGateView } from './components/LoginGateView';
 import { ManualView } from './components/ManualView';
@@ -94,10 +95,11 @@ const ADMIN_ONLY_SECTIONS: PortalNavSection[] = [
 const SECTION_TITLES: Record<PortalNavSection, string> = {
   launcher: '應用啟動器',
   manual: '操作手冊',
+  changelog: '版本日誌',
   dashboard: '管理總覽',
   registry: '系統註冊表管理',
   accounts: '帳號權限控管',
-  audit: '系統日誌',
+  audit: '稽核日誌',
   announcements: '公告管理',
   integration: 'SSO 串接設定',
 };
@@ -910,7 +912,12 @@ export default function App() {
 
   // Standard User Shell: Minimal distraction-free App Launcher with consistent Topbar
   if (!isAdmin) {
-    const effectiveSection = activeSection === 'manual' ? 'manual' : 'launcher';
+    const effectiveSection: 'launcher' | 'manual' | 'changelog' =
+      activeSection === 'manual'
+        ? 'manual'
+        : activeSection === 'changelog'
+          ? 'changelog'
+          : 'launcher';
     return (
       <div className="min-h-screen bg-[#F5F3EE] text-[#1F2421] flex flex-col">
         <header className="sticky top-0 z-30 h-[60px] bg-white border-b border-[#E5E1D8]">
@@ -950,6 +957,17 @@ export default function App() {
               >
                 操作手冊
               </button>
+              <button
+                type="button"
+                onClick={() => safeSelectSection('changelog')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
+                  effectiveSection === 'changelog'
+                    ? 'bg-white text-[#174B3E] shadow-xs'
+                    : 'text-[#5B6660] hover:text-[#1F2421]'
+                }`}
+              >
+                版本日誌
+              </button>
             </nav>
 
             {renderTopbarRight()}
@@ -978,7 +996,7 @@ export default function App() {
                 />
               </div>
             </>
-          ) : (
+          ) : effectiveSection === 'manual' ? (
             <ManualView
               articles={manualArticles}
               isAdmin={false}
@@ -986,6 +1004,8 @@ export default function App() {
               onDeleteArticle={() => undefined}
               onNotify={setToastMessage}
             />
+          ) : (
+            <ChangelogView />
           )}
         </main>
 
@@ -1125,6 +1145,8 @@ export default function App() {
               onNotify={setToastMessage}
             />
           )}
+
+          {activeSection === 'changelog' && <ChangelogView />}
 
           {activeSection === 'registry' && (
             <AppRegistryView
